@@ -48,10 +48,10 @@ export async function PATCH(request: Request) {
 
   try {
     const supabase = getSupabase();
-    const { data: rows, error: readError } = await supabase.from("user_profiles").select("name").limit(1);
+    const { data: rows, error: readError } = await supabase.from("user_profiles").select("id").limit(1);
     if (readError) throw readError;
     if (rows?.length) {
-      const { error } = await supabase.from("user_profiles").update(profile);
+      const { error } = await supabase.from("user_profiles").update(profile).eq("id", rows[0].id);
       if (error) throw error;
     } else {
       const { error } = await supabase.from("user_profiles").insert(profile);
@@ -67,8 +67,13 @@ export async function PATCH(request: Request) {
 export async function DELETE() {
   if (!(await hasSession())) return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
   try {
-    const { error } = await getSupabase().from("user_profiles").update({ name: null, preferences: {} });
-    if (error) throw error;
+    const supabase = getSupabase();
+    const { data: rows, error: readError } = await supabase.from("user_profiles").select("id").limit(1);
+    if (readError) throw readError;
+    if (rows?.length) {
+      const { error } = await supabase.from("user_profiles").update({ name: null, preferences: {} }).eq("id", rows[0].id);
+      if (error) throw error;
+    }
     return Response.json({ cleared: true });
   } catch (error) {
     console.error("Nie udało się wyczyścić profilu:", error);

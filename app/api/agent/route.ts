@@ -140,16 +140,17 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown) 
       return { error: "Nie zapisuję haseł, kluczy ani danych wrażliwych." };
     }
 
-    const { data: rows, error: readError } = await supabase.from("user_profiles").select("name, preferences").limit(1);
+    const { data: rows, error: readError } = await supabase.from("user_profiles").select("id, name, preferences").limit(1);
     if (readError) throw readError;
-    const existing = rows?.[0] as { name: string | null; preferences: unknown } | undefined;
+    const existing = rows?.[0] as { id: string | number; name: string | null; preferences: unknown } | undefined;
     const oldPreferences = existing?.preferences && typeof existing.preferences === "object" && !Array.isArray(existing.preferences)
       ? existing.preferences as Record<string, unknown>
       : {};
     const preferences = { ...oldPreferences, ...facts };
     const profile = { name: name ?? existing?.name ?? null, preferences };
     if (existing) {
-      const { data: updated, error: updateError } = await supabase.from("user_profiles").update(profile).select("name");
+      const { data: updated, error: updateError } = await supabase
+        .from("user_profiles").update(profile).eq("id", existing.id).select("id");
       if (updateError) throw updateError;
       if (!updated?.length) throw new Error("Profil nie został zaktualizowany.");
     } else {

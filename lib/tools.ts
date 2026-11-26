@@ -614,7 +614,8 @@ export function createTaskAgentTools(
           counter.count += 1;
           try {
             return await execute(...args);
-          } catch {
+          } catch (error) {
+            console.error(`Nie udało się wykonać narzędzia ${name}:`, error);
             return { error: "Nie udało się wykonać narzędzia. Podam wynik częściowy." };
           }
         },

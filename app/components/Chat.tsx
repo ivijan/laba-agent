@@ -16,6 +16,20 @@ type Analysis = {
 };
 
 type AgentMessage = UIMessage<AgentMetadata>;
+type ProfileSummary = { name?: string; preferences?: Record<string, unknown> };
+
+function profileHasData(profile: ProfileSummary): boolean {
+  return Boolean(profile.name?.trim()) || Object.keys(profile.preferences ?? {}).length > 0;
+}
+
+function welcomeText(profile: ProfileSummary): string {
+  if (!profileHasData(profile)) {
+    return "Cześć! Pomogę Ci dobrać grę i akcesoria do Twojej platformy oraz sprawdzić ofertę. Na jakiej platformie grasz najczęściej? Jakie gatunki gier lubisz najbardziej?";
+  }
+  return profile.name?.trim()
+    ? `Cześć, ${profile.name.trim()}! Miło Cię widzieć. W czym mogę pomóc przy wyborze gry?`
+    : "Cześć! Miło Cię widzieć. W czym mogę pomóc przy wyborze gry?";
+}
 
 // Obraz z przycisku „Wygeneruj obraz”. Pamiętamy, po której wiadomości go pokazać.
 type GeneratedImage = ImageResult & { id: number; prompt: string; after: number };
@@ -293,6 +307,7 @@ export default function Chat({
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisError, setAnalysisError] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
+  const [profileHasBeenSetUp, setProfileHasBeenSetUp] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -308,21 +323,20 @@ export default function Chat({
       fetch("/api/profile", { cache: "no-store" }).then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error ?? "Nie udało się wczytać profilu.");
-        return data.profile as { name?: string };
+        return data.profile as ProfileSummary;
       }),
     ])
       .then(([conversationData, profile]) => {
         if (cancelled) return;
         const name = profile.name?.trim() ?? "";
         setProfileName(name);
+        setProfileHasBeenSetUp(profileHasData(profile));
         conversationId.current = conversationData.conversation?.id == null ? null : String(conversationData.conversation.id);
         const loaded = (conversationData.messages ?? []) as AgentMessage[];
         setMessages(loaded.length ? loaded : [{
           id: `welcome-${conversationData.conversation?.id ?? "new"}`,
           role: "assistant",
-          parts: [{ type: "text", text: name
-            ? `Cześć, ${name}! Miło Cię widzieć. W czym mogę pomóc w sprawach Studio Nova?`
-            : "Cześć! Chętnie pomogę w sprawach Studio Nova. Jak mam się do Ciebie zwracać?" }],
+          parts: [{ type: "text", text: welcomeText(profile) }],
         }]);
       })
       .catch((loadError: unknown) => {
@@ -357,6 +371,7 @@ export default function Chat({
       setConversationLoading(false);
     }
     sendMessage({ text: text || "Opisz to zdjęcie.", files: photo ? [photo] : undefined });
+    if (text) setProfileHasBeenSetUp(true);
     setInput("");
     setPhoto(null);
   }
@@ -373,9 +388,7 @@ export default function Chat({
       setMessages([{
         id: `welcome-${String(data.conversation.id)}`,
         role: "assistant",
-        parts: [{ type: "text", text: profileName
-          ? `Cześć, ${profileName}! Miło Cię widzieć. W czym mogę pomóc w sprawach Studio Nova?`
-          : "Cześć! Chętnie pomogę w sprawach Studio Nova. Jak mam się do Ciebie zwracać?" }],
+        parts: [{ type: "text", text: welcomeText({ name: profileName, preferences: profileHasBeenSetUp ? { setUp: true } : {} }) }],
       }]);
       setImages([]);
       setAnalysis(null);

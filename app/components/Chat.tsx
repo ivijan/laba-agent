@@ -520,26 +520,32 @@ export default function Chat({
           </div>
         </div>
         <div className="header-actions">
-          <div className="user-identity">
-            {userAvatarUrl
-              ? <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />
-              : <span className="user-avatar-fallback" aria-label={`Avatar: ${userName}`}>
-                  {(userName.trim()[0] || userEmail.trim()[0] || "?").toLocaleUpperCase("pl-PL")}
-                </span>}
-            <span className="user-name">{userName}</span>
+          <div>
+            <div className="user-identity">
+              {userAvatarUrl
+                ? <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />
+                : <span className="user-avatar-fallback" aria-label={`Avatar: ${userName}`}>
+                    {(userName.trim()[0] || userEmail.trim()[0] || "?").toLocaleUpperCase("pl-PL")}
+                  </span>}
+              <span className="user-name">{userName}</span>
+            </div>
             {userEmail && <span className="user-email">{userEmail}</span>}
           </div>
-          <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
-            Nowa rozmowa
-          </button>
-          <Link href="/history" className="header-link">Historia</Link>
-          <Link href="/profile" className="header-link">Profil</Link>
-          <Link href="/upload" className="header-link">Baza wiedzy</Link>
-          <Link href="/dashboard" className="header-link">Podróż</Link>
-          <ThemeToggle />
-          <button type="button" className="ghost" onClick={logout}>
-            Wyloguj
-          </button>
+          <div className="header-action-items">
+            <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
+              Nowa rozmowa
+            </button>
+            <ThemeToggle />
+            <button type="button" className="ghost" onClick={logout}>
+              Wyloguj
+            </button>
+            <br />
+            <Link href="/history" className="header-link">Historia</Link>
+            <Link href="/email-triage" className="header-link">Triage</Link>
+            <Link href="/profile" className="header-link">Profil</Link>
+            <Link href="/upload" className="header-link">Baza wiedzy</Link>
+            <Link href="/dashboard" className="header-link">Podróż</Link>
+          </div>
         </div>
       </header>
 

@@ -215,6 +215,34 @@ input::placeholder {
   box-shadow: var(--shadow);
 }
 
+.triage-page {
+  max-width: 860px;
+  padding: clamp(20px, 5vw, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.triage-page h1,
+.triage-page h2,
+.triage-page p { margin-top: 0; }
+.triage-form { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.triage-form label { font-weight: 650; }
+.triage-form textarea {
+  width: 100%; min-height: 260px; resize: vertical; padding: 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--input-bg);
+  color: var(--text); font: inherit; line-height: 1.55;
+}
+.triage-form textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.triage-results { display: grid; gap: 14px; }
+.triage-result { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-bg); }
+.triage-result h2 { font-size: 1.2rem; }
+.triage-result dl { display: grid; grid-template-columns: minmax(110px, 150px) 1fr; gap: 8px 14px; }
+.triage-result dt { color: var(--muted); font-weight: 600; }
+.triage-result dd { margin: 0; white-space: pre-wrap; }
+.triage-draft { padding: 12px; border-radius: 10px; background: var(--card); }
+@media (max-width: 560px) { .triage-result dl { grid-template-columns: 1fr; gap: 4px; } .triage-result dd { margin-bottom: 10px; } }
+
 .login {
   max-width: 430px;
   padding: 36px;
@@ -640,6 +668,11 @@ h2 {
 
 .header-actions {
   flex: 0 0 auto;
+}
+
+.header-action-items {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .messages {

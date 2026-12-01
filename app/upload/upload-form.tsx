@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 
 const MAX_CONTENT_LENGTH = 20_000;
+type SplittingMode = "paragraphs" | "fixed";
 
 type KnowledgeDocument = {
   id: string | number;
@@ -20,6 +21,7 @@ type ImportEvent =
 export default function UploadForm() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [splittingMode, setSplittingMode] = useState<SplittingMode>("paragraphs");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [phase, setPhase] = useState("");
@@ -53,7 +55,7 @@ export default function UploadForm() {
     const response = await fetch("/api/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, content, replaceExisting }),
+      body: JSON.stringify({ title, content, replaceExisting, splittingMode }),
     });
 
     if (response.status === 409) {
@@ -199,6 +201,17 @@ export default function UploadForm() {
             disabled={saving}
           />
           <span className="small upload-counter">{content.length.toLocaleString("pl-PL")} / 20 000 znaków</span>
+        </label>
+        <label>
+          Sposób dzielenia tekstu
+          <select
+            value={splittingMode}
+            onChange={(event) => setSplittingMode(event.target.value as SplittingMode)}
+            disabled={saving}
+          >
+            <option value="paragraphs">Akapity</option>
+            <option value="fixed">Stałe kawałki — 300 znaków, zakładka 50</option>
+          </select>
         </label>
         <button type="submit" disabled={saving}>
           {saving ? phase || "Importuję…" : "Dodaj do bazy wiedzy"}

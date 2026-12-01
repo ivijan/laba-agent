@@ -36,6 +36,19 @@ function splitParagraph(paragraph: string): string[] {
   return chunks;
 }
 
+function splitFixedChunks(text: string): string[] {
+  const chunkSize = 300;
+  const overlap = 50;
+  const step = chunkSize - overlap;
+  const chunks: string[] = [];
+
+  for (let start = 0; start < text.length; start += step) {
+    chunks.push(text.slice(start, start + chunkSize));
+  }
+
+  return chunks;
+}
+
 function progressResponse(work: (send: (event: ProgressEvent) => void) => Promise<void>) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -141,6 +154,7 @@ export async function POST(request: Request) {
   const title: string = typeof body?.title === "string" ? body.title.trim() : "";
   const content: string = typeof body?.content === "string" ? body.content.trim() : "";
   const replaceExisting = body?.replaceExisting === true;
+  const splittingMode = body?.splittingMode === "fixed" ? "fixed" : "paragraphs";
 
   if (!title) return Response.json({ error: "Wpisz tytuł dokumentu." }, { status: 400 });
   if (!content) return Response.json({ error: "Wpisz treść dokumentu." }, { status: 400 });
@@ -175,7 +189,9 @@ export async function POST(request: Request) {
     try {
       send({ type: "stage", message: stage });
       const paragraphs = content.split(/\n\s*\n+/u).map((part: string) => part.trim()).filter(Boolean);
-      const newChunks: string[] = paragraphs.flatMap((paragraph) => splitParagraph(paragraph));
+      const newChunks: string[] = splittingMode === "fixed"
+        ? splitFixedChunks(content)
+        : paragraphs.flatMap((paragraph) => splitParagraph(paragraph));
 
       stage = "Tworzę embeddingi…";
       send({ type: "stage", message: stage });

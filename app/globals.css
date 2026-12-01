@@ -420,6 +420,17 @@ h2 {
   font-weight: 700;
 }
 
+.upload-form select {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: inherit;
+}
+
 .upload-form textarea {
   width: 100%;
   min-height: 280px;

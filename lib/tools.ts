@@ -1,7 +1,7 @@
 import { embed, generateImage, tool } from "ai";
 import { z } from "zod";
 import { IMAGE_MODEL_ID, MODEL_ID, embeddingModel, imageModel, webSearchTool } from "@/lib/model";
-import { getSupabase } from "@/lib/supabase";
+import { getAuthenticatedContext } from "@/lib/auth";
 
 // Narzędzia agenta. Opisy podpowiadają modelowi, kiedy warto ich użyć.
 export const MAX_STEPS = 6;
@@ -563,13 +563,16 @@ const searchKnowledge = tool({
   }),
   execute: async ({ question }) => {
     try {
+      const context = await getAuthenticatedContext();
+      if (!context) return { error: "Wymagane zalogowanie." };
+      const { supabase } = context;
+
       const { embedding } = await embed({
         model: embeddingModel(),
         value: question,
         abortSignal: AbortSignal.timeout(9_000),
       });
 
-      const supabase = getSupabase();
       const { data: matches, error: matchError } = await supabase.rpc("match_chunks", {
         query_embedding: embedding,
         match_count: 3,

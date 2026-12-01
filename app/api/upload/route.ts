@@ -1,7 +1,6 @@
 import { embedMany } from "ai";
 import { embeddingModel } from "@/lib/model";
-import { getAuthenticatedUser } from "@/lib/auth";
-import { getSupabase } from "@/lib/supabase";
+import { getAuthenticatedContext } from "@/lib/auth";
 
 export const maxDuration = 60;
 
@@ -76,12 +75,13 @@ function progressResponse(work: (send: (event: ProgressEvent) => void) => Promis
 }
 
 export async function GET() {
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   try {
-    const supabase = getSupabase();
+    const { supabase } = context;
     const { data: documents, error: documentsError } = await supabase
       .from("documents")
       .select("id, title, created_at")
@@ -116,7 +116,8 @@ export async function GET() {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
@@ -125,7 +126,7 @@ export async function DELETE(request: Request) {
   if (id === null || id === "") return Response.json({ error: "Brak prawidłowego dokumentu." }, { status: 400 });
 
   try {
-    const supabase = getSupabase();
+    const { supabase } = context;
     const { error: chunksError } = await supabase.from("chunks").delete().eq("document_id", id);
     if (chunksError) throw chunksError;
 
@@ -146,9 +147,11 @@ export async function DELETE(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  const { supabase } = context;
 
   const body = await request.json().catch(() => null);
   const title: string = typeof body?.title === "string" ? body.title.trim() : "";
@@ -162,10 +165,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Treść może mieć najwyżej 20 000 znaków." }, { status: 400 });
   }
 
-  let supabase;
   let existingDocuments: DocumentRow[];
   try {
-    supabase = getSupabase();
     const { data, error } = await supabase
       .from("documents")
       .select("id, title, created_at")

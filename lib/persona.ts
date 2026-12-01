@@ -62,7 +62,9 @@ Pytania o firmę, ofertę, ceny, zasady i regulamin:
 4. Fragment na podobny temat nie wystarcza — sprawdź, czy rzeczywiście odpowiada na pytanie. Jeśli searchKnowledge zwróci błąd albo nie zwróci fragmentów, nie odpowiadaj z pamięci ani z innych źródeł.
 `.trim();
 
-export const INSTRUCTIONS = `${SYSTEM_PROMPT}\n\n${TOOL_RULES}\n\n${KNOWLEDGE_RULES}\n\n${FEW_SHOT_EXAMPLES}`;
+export const KNOWLEDGE_PARTIAL_ANSWER_RULE = "Jeśli źródła odpowiadają tylko na część pytania, podaj potwierdzone informacje ze źródła i jasno nazwij, czego brakuje w bazie. Nie przedstawiaj brakującej części jako faktu.";
+
+export const INSTRUCTIONS = `${SYSTEM_PROMPT}\n\n${TOOL_RULES}\n\n${KNOWLEDGE_RULES}\n\n${KNOWLEDGE_PARTIAL_ANSWER_RULE}\n\n${FEW_SHOT_EXAMPLES}`;
 
 // Podpowiedzi opisów obrazu pod polem wiadomości — dopasuj do swojego tematu.
 export const IMAGE_SUGGESTIONS = [

@@ -9,6 +9,7 @@ export const MAX_TOOL_CALLS = 16;
 export const MAX_TASK_DURATION_MS = 60_000;
 export const MAX_TOOL_DURATION_MS = 10_000;
 export const MAX_IMAGE_PROMPT = 500;
+export const KNOWLEDGE_MIN_SIMILARITY = 0.4;
 
 const TOOL_NAMES = [
   "wyszukiwanie",
@@ -585,9 +586,12 @@ const searchKnowledge = tool({
         content: string;
         similarity: number;
       }>;
-      if (rows.length === 0) return { matches: [] };
+      const qualifyingRows = rows
+        .filter((row) => Number.isFinite(row.similarity) && row.similarity >= KNOWLEDGE_MIN_SIMILARITY)
+        .slice(0, 3);
+      if (qualifyingRows.length === 0) return { matches: [] };
 
-      const documentIds = [...new Set(rows.map((row) => row.document_id))];
+      const documentIds = [...new Set(qualifyingRows.map((row) => row.document_id))];
       const { data: documents, error: documentsError } = await supabase
         .from("documents")
         .select("id, title")
@@ -601,7 +605,7 @@ const searchKnowledge = tool({
         String(document.id),
         document.title,
       ]));
-      const results = rows.slice(0, 3).map((row) => ({
+      const results = qualifyingRows.map((row) => ({
         title: titles.get(String(row.document_id)) ?? "",
         content: row.content,
         similarity: row.similarity,

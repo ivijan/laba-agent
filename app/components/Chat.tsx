@@ -33,6 +33,7 @@ const TOOL_LABELS: Record<string, string> = {
   notatki: "📝 Notatki",
   diagnostyka: "🩺 Diagnostyka",
   generujObraz: "🎨 Obraz",
+  searchKnowledge: "📚 baza wiedzy",
 };
 
 const ALLOWED_IMAGES = ["image/jpeg", "image/png", "image/webp"];
@@ -82,6 +83,33 @@ function Picture({ result }: { result: ImageResult }) {
   );
 }
 
+type KnowledgeSource = { title: string; content: string; similarity: number };
+
+function KnowledgeSourceItem({ source }: { source: KnowledgeSource }) {
+  const [expanded, setExpanded] = useState(false);
+  const percentage = Math.round(Math.max(0, Math.min(1, source.similarity)) * 100);
+
+  return (
+    <li className="knowledge-source-item">
+      <div className="knowledge-source-heading">
+        <div>
+          <strong>{source.title}</strong>
+          <span className="small">Podobieństwo: {percentage}%</span>
+        </div>
+        <button
+          type="button"
+          className="ghost knowledge-source-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "Ukryj fragment" : "Pokaż fragment"}
+        </button>
+      </div>
+      {expanded && <p className="knowledge-source-content">{source.content}</p>}
+    </li>
+  );
+}
+
 function Message({ message, stoppedByUser }: { message: AgentMessage; stoppedByUser?: boolean }) {
   const isAssistant = message.role === "assistant";
   const tools = isAssistant ? usedTools(message) : [];
@@ -101,6 +129,13 @@ function Message({ message, stoppedByUser }: { message: AgentMessage; stoppedByU
       })
     : [];
   const sources = message.parts.filter((part) => part.type === "source-url");
+  const knowledgeSources: KnowledgeSource[] = isAssistant
+    ? message.parts.flatMap((part) => {
+        if (!isToolUIPart(part) || getToolName(part) !== "searchKnowledge" || part.state !== "output-available") return [];
+        const output = part.output as { matches?: KnowledgeSource[] };
+        return Array.isArray(output.matches) ? output.matches : [];
+      })
+    : [];
   const hasContent = message.parts.some(
     (part) => (part.type === "text" && part.text.trim()) || part.type === "tool-generujObraz",
   );
@@ -182,6 +217,17 @@ function Message({ message, stoppedByUser }: { message: AgentMessage; stoppedByU
           </ul>
           {message.metadata?.fetchedAt && <span className="small">pobrano: {message.metadata.fetchedAt}</span>}
         </div>
+      )}
+
+      {knowledgeSources.length > 0 && (
+        <section className="sources knowledge-sources" aria-label="Źródła z bazy wiedzy">
+          <strong>Źródła z bazy wiedzy</strong>
+          <ul>
+            {knowledgeSources.map((source, index) => (
+              <KnowledgeSourceItem key={index} source={source} />
+            ))}
+          </ul>
+        </section>
       )}
 
       {isAssistant && message.metadata?.model && <div className="small">model: {message.metadata.model}</div>}

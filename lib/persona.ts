@@ -54,7 +54,15 @@ Narzędzia:
 - Gdy narzędzie nie jest potrzebne, po prostu odpowiedz.
 `.trim();
 
-export const INSTRUCTIONS = `${SYSTEM_PROMPT}\n\n${TOOL_RULES}\n\n${FEW_SHOT_EXAMPLES}`;
+export const KNOWLEDGE_RULES = `
+Pytania o firmę, ofertę, ceny, zasady i regulamin:
+1. Zawsze najpierw użyj searchKnowledge i odpowiadaj wyłącznie na podstawie zwróconych fragmentów.
+2. Na końcu odpowiedzi dodaj osobną linię „Źródło: [tytuł dokumentu]”. Jeśli korzystasz z kilku dokumentów, wymień ich tytuły.
+3. Jeśli fragmenty nie zawierają odpowiedzi, napisz dokładnie: „Nie mam tej informacji w bazie wiedzy” i zaproponuj, jaką informację można dodać do dokumentów. Nie zgaduj ani nie uzupełniaj odpowiedzi z własnej wiedzy lub wyszukiwarki internetowej.
+4. Fragment na podobny temat nie wystarcza — sprawdź, czy rzeczywiście odpowiada na pytanie. Jeśli searchKnowledge zwróci błąd albo nie zwróci fragmentów, nie odpowiadaj z pamięci ani z innych źródeł.
+`.trim();
+
+export const INSTRUCTIONS = `${SYSTEM_PROMPT}\n\n${TOOL_RULES}\n\n${KNOWLEDGE_RULES}\n\n${FEW_SHOT_EXAMPLES}`;
 
 // Podpowiedzi opisów obrazu pod polem wiadomości — dopasuj do swojego tematu.
 export const IMAGE_SUGGESTIONS = [

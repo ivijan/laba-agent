@@ -1,6 +1,7 @@
-import { generateImage, tool } from "ai";
+import { embed, generateImage, tool } from "ai";
 import { z } from "zod";
-import { IMAGE_MODEL_ID, MODEL_ID, imageModel, webSearchTool } from "@/lib/model";
+import { IMAGE_MODEL_ID, MODEL_ID, embeddingModel, imageModel, webSearchTool } from "@/lib/model";
+import { getSupabase } from "@/lib/supabase";
 
 // Narzędzia agenta. Opisy podpowiadają modelowi, kiedy warto ich użyć.
 export const MAX_STEPS = 6;
@@ -21,6 +22,7 @@ const TOOL_NAMES = [
   "notatki",
   "diagnostyka",
   "generujObraz",
+  "searchKnowledge",
   "zapiszProfil",
 ] as const;
 
@@ -552,6 +554,70 @@ const diagnostyka = tool({
   }),
 });
 
+const searchKnowledge = tool({
+  description:
+    "Używaj przy każdym pytaniu o firmę, ofertę, ceny, zasady lub regulamin. " +
+    "Tworzy embedding pytania tym samym modelem co import dokumentów i wyszukuje 3 najlepiej pasujące fragmenty w bazie wiedzy. " +
+    "Odpowiedź musi wynikać z treści zwróconych fragmentów; podobny temat nie wystarcza.",
+  inputSchema: z.object({
+    question: z.string().trim().min(1).max(2000).describe("Pytanie klienta o firmę, ofertę, ceny, zasady lub regulamin"),
+  }),
+  execute: async ({ question }) => {
+    try {
+      const { embedding } = await embed({
+        model: embeddingModel(),
+        value: question,
+        abortSignal: AbortSignal.timeout(9_000),
+      });
+
+      const supabase = getSupabase();
+      const { data: matches, error: matchError } = await supabase.rpc("match_chunks", {
+        query_embedding: embedding,
+        match_count: 3,
+      });
+      if (matchError) {
+        console.error("Nie udało się wywołać match_chunks.", matchError);
+        return { error: "Nie udało się przeszukać bazy wiedzy." };
+      }
+
+      const rows = (matches ?? []) as Array<{
+        document_id: string | number;
+        content: string;
+        similarity: number;
+      }>;
+      if (rows.length === 0) return { matches: [] };
+
+      const documentIds = [...new Set(rows.map((row) => row.document_id))];
+      const { data: documents, error: documentsError } = await supabase
+        .from("documents")
+        .select("id, title")
+        .in("id", documentIds);
+      if (documentsError) {
+        console.error("Nie udało się pobrać tytułów dokumentów bazy wiedzy.", documentsError);
+        return { error: "Nie udało się odczytać źródeł z bazy wiedzy." };
+      }
+
+      const titles = new Map((documents ?? []).map((document: { id: string | number; title: string }) => [
+        String(document.id),
+        document.title,
+      ]));
+      const results = rows.slice(0, 3).map((row) => ({
+        title: titles.get(String(row.document_id)) ?? "",
+        content: row.content,
+        similarity: row.similarity,
+      }));
+
+      if (results.some((result) => !result.title)) {
+        return { error: "Nie udało się ustalić źródła znalezionego fragmentu." };
+      }
+      return { matches: results };
+    } catch (error) {
+      console.error("Wyszukiwanie w bazie wiedzy nie powiodło się.", error);
+      return { error: "Nie udało się przeszukać bazy wiedzy." };
+    }
+  },
+});
+
 export const agentTools = {
   wyszukiwanie: webSearchTool(),
   pogoda,
@@ -564,6 +630,7 @@ export const agentTools = {
   notatki,
   diagnostyka,
   generujObraz,
+  searchKnowledge,
 };
 
 export type TravelToolName = "pogoda" | "waluty" | "swieta" | "wikipedia" | "czas";

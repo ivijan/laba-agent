@@ -21,8 +21,9 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const isLoginPage = request.nextUrl.pathname === "/login";
+  const isAuthFlow = request.nextUrl.pathname === "/auth/google" || request.nextUrl.pathname === "/auth/callback";
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
-  if (!claims && !isLoginPage) {
+  if (!claims && !isLoginPage && !isAuthFlow) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
@@ -32,7 +33,7 @@ export async function proxy(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
     return redirectResponse;
   }
-  if (claims && isLoginPage) {
+  if (claims && isLoginPage && !request.nextUrl.searchParams.has("error")) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -34,6 +34,20 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") === "google") {
+      setError("Logowanie przez Google zostało anulowane albo się nie powiodło. Spróbuj ponownie.");
+    }
+  }, []);
+
+  function startGoogleSignIn() {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    const next = safeReturnPath(new URLSearchParams(window.location.search).get("next"));
+    window.location.assign(`/auth/google?next=${encodeURIComponent(next)}`);
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,6 +105,10 @@ export default function LoginPage() {
           {notice && <p className="muted" role="status">{notice}</p>}
           <button type="submit" disabled={busy}>{busy ? "Chwileczkę…" : mode === "signin" ? "Zaloguj się" : "Załóż konto"}</button>
         </form>
+        <div className="auth-divider" aria-hidden="true"><span>albo</span></div>
+        <button type="button" className="auth-google" onClick={startGoogleSignIn} disabled={busy}>
+          {busy ? "Chwileczkę…" : "Zaloguj przez Google"}
+        </button>
       </section>
     </main>
   );

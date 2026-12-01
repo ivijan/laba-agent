@@ -1435,6 +1435,10 @@ button.chip:hover:not(:disabled) {
     font-size: 0.82rem;
   }
 
+  .user-email {
+    display: none;
+  }
+
   .brand-mark {
     flex-basis: 38px;
     width: 38px;
@@ -1546,11 +1550,65 @@ button.auth-tab.active {
   color: var(--text);
 }
 
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 12px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+  content: "";
+}
+
+button.auth-google {
+  width: 100%;
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+
+button.auth-google:hover:not(:disabled) {
+  border-color: var(--hover-border);
+  background: var(--panel-bg);
+}
+
 .user-email {
   max-width: 220px;
   overflow: hidden;
   color: var(--muted);
   font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.user-name {
+  max-width: 150px;
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

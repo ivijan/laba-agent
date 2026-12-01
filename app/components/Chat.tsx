@@ -260,12 +260,16 @@ export default function Chat({
   imageSuggestions,
   requestedConversationId,
   userEmail,
+  userName,
+  userAvatarUrl,
 }: {
   botName: string;
   intro: string;
   imageSuggestions: string[];
   requestedConversationId?: string;
   userEmail: string;
+  userName: string;
+  userAvatarUrl?: string;
 }) {
   const conversationId = useRef<string | null>(null);
   const [conversationLoading, setConversationLoading] = useState(true);
@@ -512,7 +516,11 @@ export default function Chat({
           </div>
         </div>
         <div className="header-actions">
-          <span className="user-email">{userEmail}</span>
+          <div className="user-identity">
+            {userAvatarUrl && <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />}
+            <span className="user-name">{userName}</span>
+            {userEmail && <span className="user-email">{userEmail}</span>}
+          </div>
           <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
             Nowa rozmowa
           </button>

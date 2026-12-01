@@ -10,6 +10,19 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: stri
   const user = await getAuthenticatedUser();
   if (!user) redirect("/login");
   const params = await searchParams;
+  const displayName = typeof user.user_metadata.full_name === "string" && user.user_metadata.full_name.trim()
+    ? user.user_metadata.full_name.trim()
+    : user.email ?? "";
+  const candidateAvatar = user.user_metadata.avatar_url;
+  let avatarUrl: string | undefined;
+  if (typeof candidateAvatar === "string") {
+    try {
+      const parsed = new URL(candidateAvatar);
+      if (parsed.protocol === "https:") avatarUrl = parsed.toString();
+    } catch {
+      // Nie renderujemy niezaufanej albo nieprawidłowej wartości jako obrazka.
+    }
+  }
   return (
     <main className="app" data-auth-user-id={user.id}>
       <Chat
@@ -19,6 +32,8 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: stri
         imageSuggestions={IMAGE_SUGGESTIONS}
         requestedConversationId={typeof params.id === "string" ? params.id : undefined}
         userEmail={user.email ?? ""}
+        userName={displayName}
+        userAvatarUrl={avatarUrl}
       />
     </main>
   );

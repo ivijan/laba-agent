@@ -13,6 +13,7 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: stri
   return (
     <main className="app" data-auth-user-id={user.id}>
       <Chat
+        key={user.id}
         botName={BOT_NAME}
         intro={BOT_INTRO}
         imageSuggestions={IMAGE_SUGGESTIONS}

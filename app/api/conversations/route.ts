@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       .maybeSingle();
 
     if (error) throw error;
-    if (!conversation) return Response.json({ conversation: null, messages: [] });
+    if (!conversation) return Response.json({ error: "Nie znaleziono." }, { status: 404 });
 
     const { data: rows, error: messagesError } = await supabase
       .from("messages")

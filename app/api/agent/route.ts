@@ -81,7 +81,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     console.error("Nie udało się sprawdzić rozmowy:", conversationError);
     return Response.json({ error: "Nie udało się wczytać rozmowy z bazy." }, { status: 500 });
   }
-  if (!conversation) return Response.json({ error: "Nie znaleziono rozmowy." }, { status: 404 });
+  if (!conversation) return Response.json({ error: "Nie znaleziono." }, { status: 404 });
 
   const { data: savedMessages, error: savedMessagesError } = await supabase
     .from("messages")

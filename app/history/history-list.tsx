@@ -17,7 +17,7 @@ export default function HistoryList({ botName, emptyMessage }: { botName: string
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/conversations").then(async (response) => {
+    fetch("/api/conversations", { cache: "no-store" }).then(async (response) => {
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error ?? "Nie udało się wczytać historii.");
       if (!cancelled) setConversations(data.conversations ?? []);

@@ -21,17 +21,23 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const isLoginPage = request.nextUrl.pathname === "/login";
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
   if (!claims && !isLoginPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
     const redirectResponse = NextResponse.redirect(url);
+    redirectResponse.headers.set("Cache-Control", "private, no-store, max-age=0");
     response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
     return redirectResponse;
   }
   if (claims && isLoginPage) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
+    url.search = "";
     const redirectResponse = NextResponse.redirect(url);
+    redirectResponse.headers.set("Cache-Control", "private, no-store, max-age=0");
     response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
     return redirectResponse;
   }

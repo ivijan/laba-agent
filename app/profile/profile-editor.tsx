@@ -15,7 +15,7 @@ export default function ProfileEditor({ botName }: { botName: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/profile").then(async (response) => {
+    fetch("/api/profile", { cache: "no-store" }).then(async (response) => {
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error ?? "Nie udało się wczytać profilu.");
       if (!cancelled) setProfile({ name: data.profile.name ?? "", preferences: data.profile.preferences ?? {} });

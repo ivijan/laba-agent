@@ -587,7 +587,7 @@ h2 {
 
 .chat-header {
   min-height: 94px;
-  display: flex;
+  display: block;
   justify-content: space-between;
   align-items: center;
   gap: 20px;

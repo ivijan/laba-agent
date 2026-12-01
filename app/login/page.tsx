@@ -6,6 +6,18 @@ import { createClient } from "@/lib/supabase/client";
 
 type Mode = "signin" | "signup";
 
+function safeReturnPath(value: string | null) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
+  try {
+    const target = new URL(value, window.location.origin);
+    return target.origin === window.location.origin
+      ? `${target.pathname}${target.search}${target.hash}`
+      : "/";
+  } catch {
+    return "/";
+  }
+}
+
 function errorMessage(message: string) {
   const text = message.toLowerCase();
   if (text.includes("already registered") || text.includes("already exists") || text.includes("user already")) return "Konto z tym adresem e-mail już istnieje.";
@@ -32,25 +44,31 @@ export default function LoginPage() {
       return;
     }
     setBusy(true);
-    const supabase = createClient();
-    const result = mode === "signin"
-      ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-      : await supabase.auth.signUp({ email: email.trim(), password });
-    setBusy(false);
-    if (result.error) {
-      setError(errorMessage(result.error.message));
-      return;
+    try {
+      const supabase = createClient();
+      const result = mode === "signin"
+        ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        : await supabase.auth.signUp({ email: email.trim(), password });
+      if (result.error) {
+        setError(errorMessage(result.error.message));
+        return;
+      }
+      if (mode === "signup" && result.data.user?.identities?.length === 0) {
+        setError("Konto z tym adresem e-mail już istnieje.");
+        return;
+      }
+      if (mode === "signup" && !result.data.session) {
+        setNotice("Konto utworzone. Potwierdź adres e-mail, korzystając z wiadomości od Supabase, a potem zaloguj się.");
+        return;
+      }
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.replace(safeReturnPath(next));
+      router.refresh();
+    } catch {
+      setError("Nie udało się połączyć. Spróbuj ponownie.");
+    } finally {
+      setBusy(false);
     }
-    if (mode === "signup" && result.data.user?.identities?.length === 0) {
-      setError("Konto z tym adresem e-mail już istnieje.");
-      return;
-    }
-    if (mode === "signup" && !result.data.session) {
-      setNotice("Konto utworzone. Potwierdź adres e-mail, korzystając z wiadomości od Supabase, a potem zaloguj się.");
-      return;
-    }
-    router.replace("/");
-    router.refresh();
   }
 
   return (
@@ -68,10 +86,10 @@ export default function LoginPage() {
           <label htmlFor="auth-email">E-mail</label>
           <input id="auth-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
           <label htmlFor="auth-password">Hasło</label>
-          <input id="auth-password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} />
+          <input id="auth-password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} required value={password} onChange={(event) => setPassword(event.target.value)} />
           {error && <p className="error" role="alert">{error}</p>}
           {notice && <p className="muted" role="status">{notice}</p>}
-          <button type="submit" disabled={busy}>{busy ? "Chwila…" : mode === "signin" ? "Zaloguj się" : "Załóż konto"}</button>
+          <button type="submit" disabled={busy}>{busy ? "Chwileczkę…" : mode === "signin" ? "Zaloguj się" : "Załóż konto"}</button>
         </form>
       </section>
     </main>

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import type { AgentMetadata, ImageResult } from "@/lib/tools";
@@ -254,7 +253,6 @@ export default function Chat({
   requestedConversationId?: string;
   userEmail: string;
 }) {
-  const router = useRouter();
   const conversationId = useRef<string | null>(null);
   const [conversationLoading, setConversationLoading] = useState(true);
   const [conversationError, setConversationError] = useState("");
@@ -302,12 +300,12 @@ export default function Chat({
     Promise.all([
       fetch(requestedConversationId
         ? `/api/conversations?id=${encodeURIComponent(requestedConversationId)}`
-        : "/api/conversations").then(async (response) => {
+        : "/api/conversations", { cache: "no-store" }).then(async (response) => {
           const data = await response.json();
           if (!response.ok) throw new Error(data?.error ?? "Nie udało się wczytać rozmowy.");
           return data;
         }),
-      fetch("/api/profile").then(async (response) => {
+      fetch("/api/profile", { cache: "no-store" }).then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error ?? "Nie udało się wczytać profilu.");
         return data.profile as { name?: string };
@@ -452,9 +450,30 @@ export default function Chat({
   }
 
   async function logout() {
-    await createClient().auth.signOut();
-    router.replace("/login");
-    router.refresh();
+    document.documentElement.style.visibility = "hidden";
+    stop();
+    try {
+      await createClient().auth.signOut();
+    } catch {
+      // Nawet przy błędzie połączenia nie zostawiamy danych na ekranie.
+    } finally {
+      conversationId.current = null;
+      stopRequestedByUser.current = false;
+      setMessages([]);
+      setConversationLoading(false);
+      setConversationError("");
+      setProfileName("");
+      setInput("");
+      setPhoto(null);
+      setPhotoError("");
+      setImages([]);
+      setGenerating(false);
+      setAnalysis(null);
+      setAnalysisError("");
+      setAnalyzing(false);
+      setInterruptedMessages(new Set());
+      window.location.replace("/login");
+    }
   }
 
   // Obrazy z przycisku pokazujemy w rozmowie — w miejscu, w którym zostały zamówione.

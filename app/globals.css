@@ -451,9 +451,71 @@ h2 {
   font-weight: 650;
 }
 
+.upload-progress {
+  margin: 14px 0 0;
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+.upload-documents {
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.upload-documents-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.upload-documents-heading h2 {
+  margin: 3px 0 0;
+  font-size: 1.3rem;
+}
+
+.upload-document-list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upload-document-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--assistant-bg);
+}
+
+.upload-document-details {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.upload-document-details strong {
+  overflow-wrap: anywhere;
+}
+
+.upload-delete {
+  color: var(--error) !important;
+}
+
 @media (max-width: 560px) {
   .upload-header {
     flex-direction: column;
+  }
+
+  .upload-document-item {
+    align-items: flex-start;
   }
 }
 

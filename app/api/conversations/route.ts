@@ -1,13 +1,13 @@
-import { getAuthenticatedUser } from "@/lib/auth";
-import { getSupabase } from "@/lib/supabase";
+import { getAuthenticatedContext } from "@/lib/auth";
 
 export async function GET(request: Request) {
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   try {
-    const supabase = getSupabase();
+    const { supabase } = context;
     const conversationId = new URL(request.url).searchParams.get("id");
     if (!conversationId) {
       const { data: conversations, error } = await supabase
@@ -66,12 +66,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST() {
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   try {
-    const supabase = getSupabase();
+    const { supabase } = context;
     const { data, error } = await supabase
       .from("conversations")
       .insert({ title: "Nowa rozmowa" })
@@ -87,7 +88,8 @@ export async function POST() {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
@@ -97,7 +99,7 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    const supabase = getSupabase();
+    const { supabase } = context;
     const { error: messageError } = await supabase.from("messages").delete().eq("conversation_id", id);
     if (messageError) throw messageError;
     const { data, error } = await supabase.from("conversations").delete().eq("id", id).select("id");

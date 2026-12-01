@@ -11,8 +11,7 @@ import {
 } from "ai";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { ANALYSIS_INSTRUCTIONS, INSTRUCTIONS, SYSTEM_PROMPT, analysisSchema } from "@/lib/persona";
-import { getAuthenticatedUser } from "@/lib/auth";
-import { getSupabase } from "@/lib/supabase";
+import { getAuthenticatedContext, type AuthenticatedContext } from "@/lib/auth";
 import {
   MAX_STEPS,
   MAX_TASK_DURATION_MS,
@@ -39,7 +38,8 @@ function stableMessageId(conversationId: string, requestMessageId: string, role:
 // - "analyze": wynik w ustalonym kształcie (JSON).
 export async function POST(req: Request) {
   // 1. Najpierw sprawdzamy sesję. Bez niej nie dotykamy modelu.
-  if (!(await getAuthenticatedUser())) {
+  const context = await getAuthenticatedContext();
+  if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
@@ -48,12 +48,12 @@ export async function POST(req: Request) {
   }
 
   const body = await req.json().catch(() => null);
-  if (body?.mode === "chat") return chat(body.messages, body.conversationId);
+  if (body?.mode === "chat") return chat(body.messages, body.conversationId, context);
   if (body?.mode === "analyze") return analyze(body.text);
   return Response.json({ error: 'Nieznany tryb. Użyj mode: "chat" albo "analyze".' }, { status: 400 });
 }
 
-async function chat(messages: UIMessage[] | undefined, conversationId: unknown) {
+async function chat(messages: UIMessage[] | undefined, conversationId: unknown, context: AuthenticatedContext) {
   if (!Array.isArray(messages) || messages.length === 0) {
     return Response.json({ error: "Brak wiadomości." }, { status: 400 });
   }
@@ -71,7 +71,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown) 
     return Response.json({ error: "Ostatnia wiadomość musi pochodzić od użytkownika." }, { status: 400 });
   }
 
-  const supabase = getSupabase();
+  const { supabase } = context;
   const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id, title")
@@ -132,6 +132,9 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown) 
   const startedAt = Date.now();
   const toolCallCounter = { count: 0 };
   const { tools: taskTools, localToolNames } = createTaskAgentTools(toolCallCounter, async ({ name, facts }) => {
+    if (Object.keys(facts).some((key) => /^user_?id$/i.test(key))) {
+      return { error: "Id użytkownika wynika z sesji i nie jest zapisywany jako preferencja." };
+    }
     const blockedField = /(has[lł]o|password|passwd|secret|token|api.?key|klucz|pesel|ssn|karta|card|konto|bank|zdrow|diagno|chorob|relig|pogl[aą]d|orientacj|ras|pochodzen)/i;
     const unsafeEntry = Object.entries(facts).find(([key, value]) =>
       blockedField.test(key) || /\b(password|passwd|secret|token|api.?key|has[lł]o)\b/i.test(value),

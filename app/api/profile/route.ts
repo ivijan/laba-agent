@@ -19,7 +19,29 @@ export async function GET() {
   try {
     const { data, error } = await context.supabase.from("user_profiles").select("name, preferences").maybeSingle();
     if (error) throw error;
-    const row = data;
+    let row = data;
+    const providers = context.user.app_metadata.providers;
+    const signedInWithGoogle = context.user.app_metadata.provider === "google" ||
+      (Array.isArray(providers) && providers.includes("google"));
+    const metadataName = context.user.user_metadata.full_name;
+    const googleName = signedInWithGoogle && typeof metadataName === "string"
+      ? metadataName.trim().slice(0, 100)
+      : "";
+
+    if (googleName && !row?.name?.trim()) {
+      const { data: savedProfile, error: saveError } = await context.supabase
+        .from("user_profiles")
+        .upsert({
+          name: googleName,
+          preferences: row?.preferences && typeof row.preferences === "object" && !Array.isArray(row.preferences)
+            ? row.preferences
+            : {},
+        }, { onConflict: "user_id" })
+        .select("name, preferences")
+        .single();
+      if (saveError) throw saveError;
+      row = savedProfile;
+    }
     return Response.json({
       profile: {
         name: typeof row?.name === "string" ? row.name : "",

@@ -470,27 +470,31 @@ export default function Chat({
     document.documentElement.style.visibility = "hidden";
     stop();
     try {
-      await createClient().auth.signOut();
+      const { error: signOutError } = await createClient().auth.signOut();
+      if (signOutError) throw signOutError;
     } catch {
-      // Nawet przy błędzie połączenia nie zostawiamy danych na ekranie.
-    } finally {
-      conversationId.current = null;
-      stopRequestedByUser.current = false;
-      setMessages([]);
-      setConversationLoading(false);
-      setConversationError("");
-      setProfileName("");
-      setInput("");
-      setPhoto(null);
-      setPhotoError("");
-      setImages([]);
-      setGenerating(false);
-      setAnalysis(null);
-      setAnalysisError("");
-      setAnalyzing(false);
-      setInterruptedMessages(new Set());
-      window.location.replace("/login");
+      document.documentElement.style.visibility = "";
+      setConversationError("Nie udało się wylogować. Sprawdź połączenie i spróbuj ponownie.");
+      return;
     }
+
+    conversationId.current = null;
+    stopRequestedByUser.current = false;
+    setMessages([]);
+    setConversationLoading(false);
+    setConversationError("");
+    setProfileName("");
+    setProfileHasBeenSetUp(false);
+    setInput("");
+    setPhoto(null);
+    setPhotoError("");
+    setImages([]);
+    setGenerating(false);
+    setAnalysis(null);
+    setAnalysisError("");
+    setAnalyzing(false);
+    setInterruptedMessages(new Set());
+    window.location.replace("/login");
   }
 
   // Obrazy z przycisku pokazujemy w rozmowie — w miejscu, w którym zostały zamówione.
@@ -517,7 +521,11 @@ export default function Chat({
         </div>
         <div className="header-actions">
           <div className="user-identity">
-            {userAvatarUrl && <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />}
+            {userAvatarUrl
+              ? <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />
+              : <span className="user-avatar-fallback" aria-label={`Avatar: ${userName}`}>
+                  {(userName.trim()[0] || userEmail.trim()[0] || "?").toLocaleUpperCase("pl-PL")}
+                </span>}
             <span className="user-name">{userName}</span>
             {userEmail && <span className="user-email">{userEmail}</span>}
           </div>

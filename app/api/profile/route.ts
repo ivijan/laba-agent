@@ -1,4 +1,4 @@
-import { hasSession } from "@/lib/session";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
 
 type ProfileInput = { name: string | null; preferences: Record<string, string> };
@@ -14,7 +14,7 @@ function validProfile(value: unknown): value is ProfileInput {
 }
 
 export async function GET() {
-  if (!(await hasSession())) return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   try {
     const { data, error } = await getSupabase().from("user_profiles").select("name, preferences").limit(1);
     if (error) throw error;
@@ -34,7 +34,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await hasSession())) return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   const input: unknown = await request.json().catch(() => null);
   if (!validProfile(input) || (input.name !== null && input.name.length > 100)) {
     return Response.json({ error: "Profil ma nieprawidłowy format." }, { status: 400 });
@@ -65,7 +65,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE() {
-  if (!(await hasSession())) return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   try {
     const supabase = getSupabase();
     const { data: rows, error: readError } = await supabase.from("user_profiles").select("id").limit(1);

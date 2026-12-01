@@ -1492,3 +1492,65 @@ button.chip:hover:not(:disabled) {
     transition-duration: 0.01ms !important;
   }
 }
+
+.auth-card {
+  width: min(100%, 460px);
+  margin: auto;
+  padding: clamp(24px, 5vw, 42px);
+}
+
+.auth-brand {
+  margin-bottom: 26px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel-bg);
+}
+
+button.auth-tab {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+button.auth-tab.active {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+
+.auth-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.auth-form label {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--text);
+}
+
+.user-email {
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

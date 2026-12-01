@@ -1,9 +1,9 @@
-import { hasSession } from "@/lib/session";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
 
 export async function GET(request: Request) {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   try {
@@ -66,8 +66,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST() {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   try {
@@ -87,8 +87,8 @@ export async function POST() {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   const id = new URL(request.url).searchParams.get("id");

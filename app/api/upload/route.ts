@@ -1,6 +1,6 @@
 import { embedMany } from "ai";
 import { embeddingModel } from "@/lib/model";
-import { hasSession } from "@/lib/session";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
 
 export const maxDuration = 60;
@@ -76,8 +76,8 @@ function progressResponse(work: (send: (event: ProgressEvent) => void) => Promis
 }
 
 export async function GET() {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   try {
@@ -116,8 +116,8 @@ export async function GET() {
 }
 
 export async function DELETE(request: Request) {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   const body = await request.json().catch(() => null);
@@ -146,8 +146,8 @@ export async function DELETE(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   const body = await request.json().catch(() => null);

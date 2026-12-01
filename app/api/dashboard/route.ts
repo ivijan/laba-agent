@@ -1,7 +1,7 @@
 import { generateText } from "ai";
 import { z } from "zod";
 import { chatModel, isModelConfigured } from "@/lib/model";
-import { hasSession } from "@/lib/session";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { runTravelTool } from "@/lib/tools";
 
 export const maxDuration = 60;
@@ -83,8 +83,8 @@ function offsetMinut(strefa: string, date: Date): number | null {
 
 export async function POST(request: Request) {
   // Sesję sprawdzamy przed pobieraniem danych i przed wywołaniem modelu.
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   const body: unknown = await request.json().catch(() => null);

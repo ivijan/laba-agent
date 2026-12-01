@@ -11,7 +11,7 @@ import {
 } from "ai";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { ANALYSIS_INSTRUCTIONS, INSTRUCTIONS, SYSTEM_PROMPT, analysisSchema } from "@/lib/persona";
-import { hasSession } from "@/lib/session";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
 import {
   MAX_STEPS,
@@ -39,8 +39,8 @@ function stableMessageId(conversationId: string, requestMessageId: string, role:
 // - "analyze": wynik w ustalonym kształcie (JSON).
 export async function POST(req: Request) {
   // 1. Najpierw sprawdzamy sesję. Bez niej nie dotykamy modelu.
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   if (!isModelConfigured()) {

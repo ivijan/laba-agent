@@ -1,15 +1,13 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
-import { hasSession } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { BOT_NAME } from "@/lib/persona";
-import Login from "../components/Login";
 import ProfileEditor from "./profile-editor";
 
-async function Gate() {
-  await connection();
-  return await hasSession() ? <ProfileEditor botName={BOT_NAME} /> : <Login botName={BOT_NAME} />;
+async function ProfileContent() {
+  if (!(await getAuthenticatedUser())) redirect("/login");
+  return <main className="app"><ProfileEditor botName={BOT_NAME} /></main>;
 }
-
 export default function ProfilePage() {
-  return <main className="app"><Suspense fallback={<p className="muted">Ładowanie…</p>}><Gate /></Suspense></main>;
+  return <Suspense fallback={<main className="app"><p className="muted">Ładowanie…</p></main>}><ProfileContent /></Suspense>;
 }

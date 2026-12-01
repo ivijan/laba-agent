@@ -1,29 +1,25 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
-import { hasSession } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { BOT_INTRO, BOT_NAME, IMAGE_SUGGESTIONS } from "@/lib/persona";
 import Chat from "./components/Chat";
-import Login from "./components/Login";
 
-// Serwer sprawdza ciasteczko sesji i decyduje, co pokazać: ekran hasła czy czat.
-async function Gate({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
-  await connection(); // ta część strony powstaje przy każdym wejściu, nie podczas budowania
-  const loggedIn = await hasSession();
+async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+  const user = await getAuthenticatedUser();
+  if (!user) redirect("/login");
   const params = await searchParams;
-  return loggedIn ? (
-    <Chat botName={BOT_NAME} intro={BOT_INTRO} imageSuggestions={IMAGE_SUGGESTIONS}
-      requestedConversationId={typeof params.id === "string" ? params.id : undefined} />
-  ) : (
-    <Login botName={BOT_NAME} />
-  );
-}
-
-export default function Home({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
   return (
     <main className="app">
-      <Suspense fallback={<p className="muted">Ładowanie…</p>}>
-        <Gate searchParams={searchParams} />
-      </Suspense>
+      <Chat
+        botName={BOT_NAME}
+        intro={BOT_INTRO}
+        imageSuggestions={IMAGE_SUGGESTIONS}
+        requestedConversationId={typeof params.id === "string" ? params.id : undefined}
+        userEmail={user.email ?? ""}
+      />
     </main>
   );
+}
+export default function Home({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+  return <Suspense fallback={<main className="app"><p className="muted">Ładowanie…</p></main>}><HomeContent searchParams={searchParams} /></Suspense>;
 }

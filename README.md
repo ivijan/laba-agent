@@ -5,7 +5,7 @@ Gotowa, działająca aplikacja w stanie „po lekcji 3”. Użyj jej, jeśli Tw�
 ## Co już działa
 
 - czat z odpowiedzią pisaną na żywo (streaming),
-- ekran hasła — bez hasła nikt nie wejdzie do czatu ani do modelu,
+- logowanie i rejestracja uzytkownik�w przez Supabase Auth;
 - charakter chatbota i przykłady odpowiedzi (plik `lib/persona.ts`),
 - **wyszukiwanie w internecie** — pod odpowiedzią lista „Źródła” z linkami i dopiskiem „pobrano: data i godzina”,
 - **własne narzędzie `aktualnyCzas`** — data, dzień tygodnia i godzina w Polsce,
@@ -50,7 +50,7 @@ Dopasuj nazwę, powitanie, zasady, dwa przykłady odpowiedzi i trzy podpowiedzi 
 | `lib/persona.ts` | charakter chatbota, zasady używania narzędzi, podpowiedzi obrazów, kształt analizy JSON |
 | `lib/tools.ts` | narzędzia agenta: wyszukiwanie, `aktualnyCzas`, `generujObraz` |
 | `lib/model.ts` | połączenie z modelem przez OpenRouter (rozmowa, obrazy, wyszukiwanie) |
-| `lib/session.ts` | hasło i sesja |
+| `lib/auth.ts`, `lib/supabase/` i `proxy.ts` | logowanie Supabase Auth i ochrona sesji |
 | `app/api/agent/route.ts` | agent: tryb `chat` (streaming i narzędzia) oraz tryb `analyze` (analiza JSON) |
 | `app/api/image/route.ts` | generowanie obrazu z przycisku „Wygeneruj obraz” |
 | `app/components/Chat.tsx` | wygląd czatu: etykiety narzędzi, źródła, zdjęcia, obrazy |

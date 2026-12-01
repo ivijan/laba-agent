@@ -548,8 +548,6 @@ const diagnostyka = tool({
     limitCzasuNarzedziaSekundy: MAX_TOOL_DURATION_MS / 1000,
     zmienneSrodowiskowe: {
       OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY ? "tak" : "nie",
-      CHAT_PASSWORD: process.env.CHAT_PASSWORD ? "tak" : "nie",
-      SESSION_SECRET: process.env.SESSION_SECRET ? "tak" : "nie",
     },
     pobrano: pobrano(),
   }),

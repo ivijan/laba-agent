@@ -7,6 +7,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import type { AgentMetadata, ImageResult } from "@/lib/tools";
 import { ThemeToggle } from "./ThemeProvider";
+import { createClient } from "@/lib/supabase/client";
 
 type Analysis = {
   category: string;
@@ -245,11 +246,13 @@ export default function Chat({
   intro,
   imageSuggestions,
   requestedConversationId,
+  userEmail,
 }: {
   botName: string;
   intro: string;
   imageSuggestions: string[];
   requestedConversationId?: string;
+  userEmail: string;
 }) {
   const router = useRouter();
   const conversationId = useRef<string | null>(null);
@@ -449,7 +452,8 @@ export default function Chat({
   }
 
   async function logout() {
-    await fetch("/api/logout", { method: "POST" });
+    await createClient().auth.signOut();
+    router.replace("/login");
     router.refresh();
   }
 
@@ -476,6 +480,7 @@ export default function Chat({
           </div>
         </div>
         <div className="header-actions">
+          <span className="user-email">{userEmail}</span>
           <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
             Nowa rozmowa
           </button>
@@ -485,7 +490,7 @@ export default function Chat({
           <Link href="/dashboard" className="header-link">Podróż</Link>
           <ThemeToggle />
           <button type="button" className="ghost" onClick={logout}>
-            Wyjdź
+            Wyloguj
           </button>
         </div>
       </header>

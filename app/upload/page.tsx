@@ -1,21 +1,12 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
-import { hasSession } from "@/lib/session";
-import { BOT_NAME } from "@/lib/persona";
-import Login from "../components/Login";
+import { redirect } from "next/navigation";
+import { getAuthenticatedUser } from "@/lib/auth";
 import UploadForm from "./upload-form";
 
-async function Gate() {
-  await connection();
-  return await hasSession() ? <UploadForm /> : <Login botName={BOT_NAME} />;
+async function UploadContent() {
+  if (!(await getAuthenticatedUser())) redirect("/login");
+  return <main className="app"><UploadForm /></main>;
 }
-
 export default function UploadPage() {
-  return (
-    <main className="app">
-      <Suspense fallback={<p className="muted">Ładowanie…</p>}>
-        <Gate />
-      </Suspense>
-    </main>
-  );
+  return <Suspense fallback={<main className="app"><p className="muted">Ładowanie…</p></main>}><UploadContent /></Suspense>;
 }

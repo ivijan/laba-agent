@@ -1,13 +1,13 @@
 import { isModelConfigured } from "@/lib/model";
-import { hasSession } from "@/lib/session";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { MAX_IMAGE_PROMPT, createImage } from "@/lib/tools";
 
 export const maxDuration = 60;
 
 // Przycisk „Wygeneruj obraz”: opis obrazu -> gotowy obraz i nazwa modelu.
 export async function POST(req: Request) {
-  if (!(await hasSession())) {
-    return Response.json({ error: "Brak dostępu. Zaloguj się hasłem." }, { status: 401 });
+  if (!(await getAuthenticatedUser())) {
+    return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
 
   const body = await req.json().catch(() => null);

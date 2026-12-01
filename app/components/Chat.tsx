@@ -435,6 +435,7 @@ export default function Chat({
           </button>
           <Link href="/history" className="header-link">Historia</Link>
           <Link href="/profile" className="header-link">Profil</Link>
+          <Link href="/upload" className="header-link">Baza wiedzy</Link>
           <Link href="/dashboard" className="header-link">Podróż</Link>
           <ThemeToggle />
           <button type="button" className="ghost" onClick={logout}>

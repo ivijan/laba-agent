@@ -237,10 +237,12 @@ input::placeholder {
 .triage-results { display: grid; gap: 14px; }
 .triage-result { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-bg); }
 .triage-result h2 { font-size: 1.2rem; }
+.triage-summary { margin: 0; padding: 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--accent-soft); }
 .triage-result dl { display: grid; grid-template-columns: minmax(110px, 150px) 1fr; gap: 8px 14px; }
 .triage-result dt { color: var(--muted); font-weight: 600; }
 .triage-result dd { margin: 0; white-space: pre-wrap; }
 .triage-draft { padding: 12px; border-radius: 10px; background: var(--card); }
+.triage-source { display: block; margin-top: 10px; color: var(--muted); font-size: .9rem; }
 @media (max-width: 560px) { .triage-result dl { grid-template-columns: 1fr; gap: 4px; } .triage-result dd { margin-bottom: 10px; } }
 
 .login {

@@ -553,76 +553,37 @@ const diagnostyka = tool({
   }),
 });
 
+export async function searchKnowledgeForTriage(question: string) {
+  const context = await getAuthenticatedContext();
+  if (!context) return { error: "Wymagane zalogowanie." as const };
+  const { embedding } = await embed({ model: embeddingModel(), value: question, abortSignal: AbortSignal.timeout(9_000) });
+  const { data: matches, error: matchError } = await context.supabase.rpc("match_chunks", { query_embedding: embedding, match_count: 3 });
+  if (matchError) return { error: "Nie udało się przeszukać bazy wiedzy." as const };
+  const rows = ((matches ?? []) as Array<{ document_id: string | number; content: string; similarity: number }>)
+    .filter((row) => Number.isFinite(row.similarity) && row.similarity >= KNOWLEDGE_MIN_SIMILARITY).slice(0, 3);
+  if (!rows.length) return { matches: [] as Array<{ title: string; content: string; similarity: number }> };
+  const ids = [...new Set(rows.map((row) => row.document_id))];
+  const { data: documents, error: documentsError } = await context.supabase.from("documents").select("id, title").in("id", ids);
+  if (documentsError) return { error: "Nie udało się odczytać źródeł z bazy wiedzy." as const };
+  const titles = new Map((documents ?? []).map((document: { id: string | number; title: string }) => [String(document.id), document.title]));
+  const results = rows.map((row) => ({ title: titles.get(String(row.document_id)) ?? "", content: row.content, similarity: row.similarity }));
+  if (results.some((result) => !result.title)) return { error: "Nie udało się ustalić źródła znalezionego fragmentu." as const };
+  return { matches: results };
+}
+
 const searchKnowledge = tool({
   description:
-    "Używaj przy każdym pytaniu o firmę, ofertę, ceny, zasady lub regulamin. " +
-    "Tworzy embedding pytania tym samym modelem co import dokumentów i wyszukuje 3 najlepiej pasujące fragmenty w bazie wiedzy. " +
-    "Odpowiedź musi wynikać z treści zwróconych fragmentów; podobny temat nie wystarcza.",
-  inputSchema: z.object({
-    question: z.string().trim().min(1).max(2000).describe("Pytanie klienta o firmę, ofertę, ceny, zasady lub regulamin"),
-  }),
+    "Używaj przy każdym pytaniu o firmę, ofertę, ceny, zasady lub regulamin. Tworzy embedding i wyszukuje 3 najlepiej pasujące fragmenty bazy wiedzy.",
+  inputSchema: z.object({ question: z.string().trim().min(1).max(2000) }),
   execute: async ({ question }) => {
     try {
-      const context = await getAuthenticatedContext();
-      if (!context) return { error: "Wymagane zalogowanie." };
-      const { supabase } = context;
-
-      const { embedding } = await embed({
-        model: embeddingModel(),
-        value: question,
-        abortSignal: AbortSignal.timeout(9_000),
-      });
-
-      const { data: matches, error: matchError } = await supabase.rpc("match_chunks", {
-        query_embedding: embedding,
-        match_count: 3,
-      });
-      if (matchError) {
-        console.error("Nie udało się wywołać match_chunks.", matchError);
-        return { error: "Nie udało się przeszukać bazy wiedzy." };
-      }
-
-      const rows = (matches ?? []) as Array<{
-        document_id: string | number;
-        content: string;
-        similarity: number;
-      }>;
-      const qualifyingRows = rows
-        .filter((row) => Number.isFinite(row.similarity) && row.similarity >= KNOWLEDGE_MIN_SIMILARITY)
-        .slice(0, 3);
-      if (qualifyingRows.length === 0) return { matches: [] };
-
-      const documentIds = [...new Set(qualifyingRows.map((row) => row.document_id))];
-      const { data: documents, error: documentsError } = await supabase
-        .from("documents")
-        .select("id, title")
-        .in("id", documentIds);
-      if (documentsError) {
-        console.error("Nie udało się pobrać tytułów dokumentów bazy wiedzy.", documentsError);
-        return { error: "Nie udało się odczytać źródeł z bazy wiedzy." };
-      }
-
-      const titles = new Map((documents ?? []).map((document: { id: string | number; title: string }) => [
-        String(document.id),
-        document.title,
-      ]));
-      const results = qualifyingRows.map((row) => ({
-        title: titles.get(String(row.document_id)) ?? "",
-        content: row.content,
-        similarity: row.similarity,
-      }));
-
-      if (results.some((result) => !result.title)) {
-        return { error: "Nie udało się ustalić źródła znalezionego fragmentu." };
-      }
-      return { matches: results };
+      return await searchKnowledgeForTriage(question);
     } catch (error) {
       console.error("Wyszukiwanie w bazie wiedzy nie powiodło się.", error);
       return { error: "Nie udało się przeszukać bazy wiedzy." };
     }
   },
 });
-
 export const agentTools = {
   wyszukiwanie: webSearchTool(),
   pogoda,

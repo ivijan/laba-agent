@@ -14,6 +14,13 @@ export const MODEL_ID = process.env.OPENROUTER_MODEL || "google/gemini-3.8-flash
 // Zwrócony wektor dla „test” ma 1536 liczb; używaj tego modelu przy zapisie i wyszukiwaniu.
 export const EMBEDDING_MODEL_ID = process.env.OPENROUTER_EMBEDDING_MODEL;
 
+export function embeddingModel() {
+  if (!EMBEDDING_MODEL_ID) {
+    throw new Error("Brak OPENROUTER_EMBEDDING_MODEL w konfiguracji.");
+  }
+  return openrouter.textEmbeddingModel(EMBEDDING_MODEL_ID);
+}
+
 // Model do generowania obrazów (Nano Banana 2).
 export const IMAGE_MODEL_ID = "google/gemini-3.1-flash-image-preview";
 

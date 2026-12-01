@@ -1,4 +1,6 @@
+import { embedMany } from "ai";
 import { hasSession } from "@/lib/session";
+import { embeddingModel } from "@/lib/model";
 import { getSupabase } from "@/lib/supabase";
 
 const MAX_CONTENT_LENGTH = 20_000;
@@ -51,7 +53,14 @@ export async function POST(request: Request) {
   }
 
   let documentId: string | number | undefined;
+  let embeddingFailed = false;
   try {
+    const { data: pendingChunks, error: pendingChunksError } = await supabase
+      .from("chunks")
+      .select("id, content")
+      .is("embedding", null);
+    if (pendingChunksError) throw new Error("Nie udało się sprawdzić brakujących embeddingów.");
+
     const { data: document, error: documentError } = await supabase
       .from("documents")
       .insert({ title })
@@ -61,23 +70,64 @@ export async function POST(request: Request) {
     if (documentError || !document) throw new Error("Nie udało się zapisać dokumentu.");
     documentId = document.id as string | number;
 
+    embeddingFailed = true;
+    const texts = [
+      ...chunks,
+      ...(pendingChunks ?? []).map((chunk: { id: string | number; content: string }) => chunk.content),
+    ];
+    const { embeddings } = await embedMany({
+      model: embeddingModel(),
+      values: texts,
+    });
+    if (
+      embeddings.length !== texts.length ||
+      embeddings.some((embedding) => embedding.length === 0 || embedding.some((value) => !Number.isFinite(value)))
+    ) {
+      throw new Error("Niekompletny wynik embeddingów.");
+    }
+    embeddingFailed = false;
+
+    const newEmbeddings = embeddings.slice(0, chunks.length);
+    const pendingWithEmbeddings = (pendingChunks ?? []).map(
+      (chunk: { id: string | number; content: string }, index: number) => ({
+        ...chunk,
+        embedding: embeddings[chunks.length + index],
+      }),
+    );
+
     const { error: chunksError } = await supabase.from("chunks").insert(
       chunks.map((chunk, chunkIndex) => ({
         document_id: documentId,
         chunk_index: chunkIndex,
         content: chunk,
-        embedding: null,
+        embedding: newEmbeddings[chunkIndex],
       })),
     );
 
     if (chunksError) throw new Error("Nie udało się zapisać fragmentów.");
+
+    for (const chunk of pendingWithEmbeddings) {
+      const { error: updateError } = await supabase
+        .from("chunks")
+        .update({ embedding: chunk.embedding })
+        .eq("id", chunk.id)
+        .is("embedding", null);
+      if (updateError) throw new Error("Nie udało się uzupełnić brakujących embeddingów.");
+    }
+
     return Response.json({ title, chunks: chunks.length });
   } catch (error) {
     if (documentId !== undefined) {
+      const { error: chunksCleanupError } = await supabase.from("chunks").delete().eq("document_id", documentId);
+      if (chunksCleanupError) console.error("Nie udało się usunąć niedokończonych fragmentów dokumentu.");
       const { error: cleanupError } = await supabase.from("documents").delete().eq("id", documentId);
       if (cleanupError) console.error("Nie udało się usunąć niedokończonego dokumentu.");
     }
     console.error("Zapis dokumentu do bazy wiedzy nie powiódł się.", error);
-    return Response.json({ error: "Nie udało się zapisać dokumentu. Spróbuj ponownie." }, { status: 500 });
+    return Response.json({
+      error: embeddingFailed
+        ? "Nie udało się utworzyć embeddingów. Dokument nie został zapisany. Sprawdź konfigurację modelu i spróbuj ponownie."
+        : "Nie udało się zapisać kompletnego dokumentu w bazie wiedzy. Spróbuj ponownie.",
+    }, { status: 500 });
   }
 }

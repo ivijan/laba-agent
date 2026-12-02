@@ -9,6 +9,7 @@ type MeetingResult = {
   agreements: string[];
   tasks: Array<{ owner: string; task: string; dueDate: string }>;
   openQuestions: string[];
+  clarification?: string;
   generatedAt: string;
 };
 type MissionResult =
@@ -45,7 +46,7 @@ function resultAsText(result: MissionResult) {
       ? result.tasks.map((item) => `- Kto: ${item.owner}; Co: ${item.task}; Do kiedy: ${item.dueDate}`).join("\n")
       : "Brak zadań.";
     const questions = result.openQuestions.length ? result.openQuestions.map((item) => `- ${item}`).join("\n") : "Brak pytań otwartych.";
-    return `Ustalenia\n${agreements}\n\nZadania\n${tasks}\n\nPytania otwarte\n${questions}\n\n${completed}`;
+    return `${result.clarification ? `${result.clarification}\n\n` : ""}Ustalenia\n${agreements}\n\nZadania\n${tasks}\n\nPytania otwarte\n${questions}\n\n${completed}`;
   }
   const facts = result.facts.length
     ? result.facts.map((fact) => `- ${fact.text} ${fact.sourceNumbers.map((number) => `[${number}]`).join("")}`).join("\n")
@@ -84,7 +85,7 @@ export default function Missions() {
 
   async function runMission(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mission || !formReady || !criteriaReady) return;
+    if (!mission || (mission.workflow !== "meeting" && (!formReady || !criteriaReady))) return;
     setBusy(true);
     setError("");
     setCopyMessage("");
@@ -119,19 +120,25 @@ export default function Missions() {
     <header className="login-header"><div><p className="muted">Studio Nova · asystent obsługi</p><h1>Misje</h1></div><nav className="header-actions" aria-label="Nawigacja"><Link href="/" className="header-link">Czat</Link><Link href="/misje" className="header-link" aria-current="page">Misje</Link></nav></header>
     <p className="muted">Wybierz zadanie, podaj dane i odbierz wynik do przeczytania.</p>
     <div className="mission-list" aria-label="Lista misji">
-      {MISSIONS.map((item) => <button key={item.id} type="button" className={`mission-option${selectedId === item.id ? " selected" : ""}`} onClick={() => { setSelectedId(item.id); setResult(null); setError(""); setCopyMessage(""); }} aria-pressed={selectedId === item.id}>
-        <strong>{item.name}</strong><span>{item.description}</span>
-      </button>)}
+      {MISSIONS.map((item) => <article key={item.id} className="mission-entry">
+        <button type="button" className={`mission-option${selectedId === item.id ? " selected" : ""}`} onClick={() => { setSelectedId(item.id); setResult(null); setError(""); setCopyMessage(""); }} aria-pressed={selectedId === item.id}>
+          <strong>{item.name}</strong><span>{item.description}</span>
+        </button>
+        <details className="mission-details">
+          <summary>Opis misji</summary>
+          <dl><dt>Cel</dt><dd>{item.goal}</dd><dt>Dostępne narzędzia</dt><dd>{item.availableTools}</dd><dt>Format wyniku</dt><dd>{item.outputFormat}</dd><dt>Sprawdź przed użyciem</dt><dd>{item.humanReview}</dd></dl>
+        </details>
+      </article>)}
     </div>
     {mission && <form onSubmit={runMission} className="triage-form">
       {mission.fields.map((field) => <label key={field.name} htmlFor={`mission-${field.name}`}>{field.label}
         {field.type === "textarea"
-          ? <textarea id={`mission-${field.name}`} value={fieldValues[field.name] ?? ""} onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} maxLength={field.maxLength} required disabled={busy} />
+          ? <textarea id={`mission-${field.name}`} value={fieldValues[field.name] ?? ""} onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} maxLength={field.maxLength} required={mission.workflow !== "meeting"} disabled={busy} />
           : <input id={`mission-${field.name}`} value={fieldValues[field.name] ?? ""} onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} maxLength={field.maxLength} required disabled={busy} />}
       </label>)}
       {mission.workflow === "comparison" && <p className="muted mission-help">Podaj od 2 do 5 różnych kryteriów, oddzielając je przecinkami.</p>}
       {mission.workflow === "meeting" && <p className="muted mission-help">Wklej od 3 do 100 niepustych linii. Brakująca osoba lub termin zostaną wyraźnie oznaczone.</p>}
-      <button type="submit" disabled={busy || !formReady || !criteriaReady}>{busy ? "Agent pracuje…" : "Uruchom misję"}</button>
+      <button type="submit" disabled={busy || (mission.workflow !== "meeting" && (!formReady || !criteriaReady))}>{busy ? "Agent pracuje…" : "Uruchom misję"}</button>
     </form>}
     {busy && <p className="muted" role="status">Agent pracuje…</p>}
     {error && <p className="error" role="alert">{error}</p>}
@@ -147,6 +154,7 @@ export default function Missions() {
         {result.sources.length ? <ol>{result.sources.map((source, index) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ol> : <p>Wyszukiwanie nie zwróciło żadnych źródeł.</p>}
       </> : "agreements" in result ? <>
         <h2>Notatka ze spotkania</h2>
+        {result.clarification && <p className="mission-clarification" role="status">{result.clarification}</p>}
         <h3>Ustalenia</h3>
         {result.agreements.length ? <ul>{result.agreements.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>Brak ustaleń.</p>}
         <h3>Zadania</h3>

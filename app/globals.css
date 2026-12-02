@@ -234,12 +234,19 @@ input::placeholder {
   color: var(--text); font: inherit;
 }
 .mission-list { display: grid; gap: 10px; }
+.mission-entry { display: grid; gap: 8px; }
 .mission-option {
-  display: grid; gap: 5px; padding: 16px; text-align: left; cursor: pointer;
+  display: grid; width: 100%; gap: 5px; padding: 16px; text-align: left; cursor: pointer;
   border: 1px solid var(--border); border-radius: 14px; background: var(--panel-bg); color: var(--text); font: inherit;
 }
 .mission-option.selected { border-color: var(--accent-dark); box-shadow: 0 0 0 2px var(--accent-soft); }
 .mission-option span { color: var(--muted); }
+.mission-details { padding: 0 14px; color: var(--text); }
+.mission-details summary { width: fit-content; color: var(--accent-dark); cursor: pointer; font-weight: 600; }
+.mission-details dl { display: grid; grid-template-columns: minmax(150px, 185px) 1fr; gap: 7px 12px; margin: 12px 0 4px; }
+.mission-details dt { color: var(--muted); font-weight: 600; }
+.mission-details dd { margin: 0; }
+.mission-clarification { padding: 12px; border-radius: 10px; background: var(--accent-soft); }
 .mission-result { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-bg); }
 .mission-result h2 { margin-top: 0; }
 .mission-report { white-space: pre-wrap; line-height: 1.65; }
@@ -269,6 +276,7 @@ input::placeholder {
 .triage-draft { padding: 12px; border-radius: 10px; background: var(--card); }
 .triage-source { display: block; margin-top: 10px; color: var(--muted); font-size: .9rem; }
 @media (max-width: 560px) { .triage-result dl { grid-template-columns: 1fr; gap: 4px; } .triage-result dd { margin-bottom: 10px; } }
+@media (max-width: 560px) { .mission-details dl { grid-template-columns: 1fr; gap: 3px; } .mission-details dd { margin-bottom: 8px; } }
 
 .login {
   max-width: 430px;

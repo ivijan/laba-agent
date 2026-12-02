@@ -252,6 +252,7 @@ input::placeholder {
 .mission-table thead th { background: var(--accent-soft); }
 .mission-table tbody th { background: var(--card); }
 .mission-table td { white-space: pre-wrap; }
+.mission-completed-at { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
 .triage-form textarea {
   width: 100%; min-height: 260px; resize: vertical; padding: 14px;
   border: 1px solid var(--border); border-radius: 12px; background: var(--input-bg);

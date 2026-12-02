@@ -6,8 +6,18 @@ import { MISSIONS } from "@/lib/missions";
 
 type MissionSource = { title: string; url: string };
 type MissionResult =
-  | { report: string; sources: MissionSource[] }
-  | { companies: [string, string, string] | string[]; criteria: string[]; rows: Array<{ criterion: string; values: [string, string, string] }>; recommendation: string; sources: MissionSource[] };
+  | { summary: string; facts: Array<{ text: string; sourceNumbers: number[] }>; unknowns: string[]; conclusions: string[]; sources: MissionSource[]; generatedAt: string }
+  | { companies: [string, string, string] | string[]; rows: Array<{ criterion: string; values: [string, string, string] }>; recommendation: string; sources: MissionSource[]; generatedAt: string };
+
+function formatCompletionTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Czas wykonania niedostępny";
+  return new Intl.DateTimeFormat("pl-PL", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Warsaw",
+  }).format(date);
+}
 
 export default function Missions() {
   const [selectedId, setSelectedId] = useState(MISSIONS[0]?.id ?? "");
@@ -69,9 +79,21 @@ export default function Missions() {
           <tbody>{result.rows.map((row) => <tr key={row.criterion}><th scope="row">{row.criterion}</th>{row.values.map((value, index) => <td key={`${row.criterion}-${index}`}>{value}</td>)}</tr>)}</tbody>
         </table></div>
         <h3>Rekomendacja</h3><p>{result.recommendation}</p>
-      </> : <><h2>Raport</h2><div className="mission-report">{result.report}</div></>}
-      <h3>Źródła</h3>
-      {result.sources.length ? <ul>{result.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul> : <p>Wyszukiwanie nie zwróciło żadnych źródeł. Nie udało się potwierdzić informacji dla tego tematu.</p>}
+        <h3>Źródła</h3>
+        {result.sources.length ? <ol>{result.sources.map((source, index) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ol> : <p>Wyszukiwanie nie zwróciło żadnych źródeł.</p>}
+      </> : <>
+        <h2>Raport</h2>
+        <h3>Podsumowanie</h3><p>{result.summary}</p>
+        <h3>Fakty</h3>
+        {result.facts.length ? <ul>{result.facts.map((fact, index) => <li key={`${index}-${fact.text}`}>{fact.text} {fact.sourceNumbers.map((number) => <strong key={number}>[{number}]</strong>)}</li>)}</ul> : <p>Brak potwierdzonych faktów.</p>}
+        <h3>Czego nie udało się ustalić</h3>
+        {result.unknowns.length ? <ul>{result.unknowns.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>Nie wskazano dodatkowych niewiadomych.</p>}
+        <h3>Wnioski</h3>
+        {result.conclusions.length ? <ul>{result.conclusions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>Brak wniosków opartych na źródłach.</p>}
+        <h3>Źródła</h3>
+        {result.sources.length ? <ol>{result.sources.map((source, index) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ol> : <p>Wyszukiwanie nie zwróciło żadnych źródeł.</p>}
+      </>}
+      <p className="mission-completed-at">Wykonano: {formatCompletionTime(result.generatedAt)}</p>
     </article>}
   </section>;
 }

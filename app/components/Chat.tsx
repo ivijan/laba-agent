@@ -541,6 +541,7 @@ export default function Chat({
             </button>
             <br />
             <Link href="/history" className="header-link">Historia</Link>
+            <Link href="/misje" className="header-link">Misje</Link>
             <Link href="/email-triage" className="header-link">Triage</Link>
             <Link href="/profile" className="header-link">Profil</Link>
             <Link href="/upload" className="header-link">Baza wiedzy</Link>

@@ -228,6 +228,22 @@ input::placeholder {
 .triage-page p { margin-top: 0; }
 .triage-form { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .triage-form label { font-weight: 650; }
+.triage-form input {
+  display: block; width: 100%; margin-top: 8px; padding: 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--input-bg);
+  color: var(--text); font: inherit;
+}
+.mission-list { display: grid; gap: 10px; }
+.mission-option {
+  display: grid; gap: 5px; padding: 16px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--panel-bg); color: var(--text); font: inherit;
+}
+.mission-option.selected { border-color: var(--accent-dark); box-shadow: 0 0 0 2px var(--accent-soft); }
+.mission-option span { color: var(--muted); }
+.mission-result { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel-bg); }
+.mission-result h2 { margin-top: 0; }
+.mission-report { white-space: pre-wrap; line-height: 1.65; }
+.mission-result a { color: var(--accent-dark); overflow-wrap: anywhere; }
 .triage-form textarea {
   width: 100%; min-height: 260px; resize: vertical; padding: 14px;
   border: 1px solid var(--border); border-radius: 12px; background: var(--input-bg);

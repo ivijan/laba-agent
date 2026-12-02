@@ -32,6 +32,7 @@ export const MISSIONS: MissionDefinition[] = [
       { name: "company2", label: "Druga firma lub produkt", description: "Nazwa drugiej firmy lub produktu", maxLength: 200 },
       { name: "company3", label: "Trzecia firma lub produkt", description: "Nazwa trzeciej firmy lub produktu", maxLength: 200 },
       { name: "criteria", label: "Kryteria", description: "Wpisz od 2 do 5 kryteriów, oddzielając je przecinkami", maxLength: 500 },
+      { name: "audience", label: "Dla kogo wybieramy", description: "Np. dla trzyosobowego biura z małym budżetem", maxLength: 200 },
     ],
     instructions: "Zbierz informacje o każdej z trzech wskazanych firm lub produktów w internecie. Porównuj wyłącznie na podstawie znalezionych informacji. Nie zgaduj i nie uzupełniaj luk wiedzą ogólną. Kryterium, którego nie da się ocenić na podstawie zebranych źródeł, oznacz jako brak danych. Jeśli ponad połowa komórek tabeli ma brak danych, rekomendacja ma informować, że nie ma podstaw do rekomendacji. W przeciwnym razie wskaż najlepszy wybór warunkowo: najlepszy wybór, jeśli zależy Ci na…; uzasadnij wyłącznie informacją z tabeli.",
     workflow: "comparison",

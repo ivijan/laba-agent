@@ -3,6 +3,9 @@ export type MissionField = {
   label: string;
   description: string;
   maxLength: number;
+  type?: "text" | "textarea";
+  minLines?: number;
+  maxLines?: number;
 };
 
 export type MissionDefinition = {
@@ -11,7 +14,7 @@ export type MissionDefinition = {
   description: string;
   fields: MissionField[];
   instructions: string;
-  workflow: "report" | "comparison";
+  workflow: "report" | "comparison" | "meeting";
 };
 
 export const MISSIONS: MissionDefinition[] = [
@@ -36,6 +39,22 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     instructions: "Zbierz informacje o każdej z trzech wskazanych firm lub produktów w internecie. Porównuj wyłącznie na podstawie znalezionych informacji. Nie zgaduj i nie uzupełniaj luk wiedzą ogólną. Kryterium, którego nie da się ocenić na podstawie zebranych źródeł, oznacz jako brak danych. Jeśli ponad połowa komórek tabeli ma brak danych, rekomendacja ma informować, że nie ma podstaw do rekomendacji. W przeciwnym razie wskaż najlepszy wybór warunkowo: najlepszy wybór, jeśli zależy Ci na…; uzasadnij wyłącznie informacją z tabeli.",
     workflow: "comparison",
+  },
+  {
+    id: "notatka-ze-spotkania",
+    name: "Notatka ze spotkania",
+    description: "Zamień luźne notatki w ustalenia, zadania i pytania otwarte.",
+    fields: [{
+      name: "notes",
+      label: "Notatki ze spotkania",
+      description: "Wklej kilka do kilkudziesięciu linii notatek",
+      maxLength: 20000,
+      type: "textarea",
+      minLines: 3,
+      maxLines: 100,
+    }],
+    instructions: "Pracujesz tylko na wklejonych notatkach. Nie używaj narzędzi ani wiedzy spoza tekstu, nie zapisuj i nie wysyłaj żadnych wiadomości. Uporządkuj wynik w sekcje Ustalenia, Zadania oraz Pytania otwarte. W zadaniach podaj osobę, treść zadania i termin. Jeśli notatki nie wskazują osoby, wpisz dokładnie „brak osoby”; jeśli nie wskazują terminu, wpisz dokładnie „brak terminu”. Nie wymyślaj osób, terminów ani ustaleń.",
+    workflow: "meeting",
   },
 ];
 

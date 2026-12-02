@@ -5,9 +5,16 @@ import Link from "next/link";
 import { MISSIONS } from "@/lib/missions";
 
 type MissionSource = { title: string; url: string };
+type MeetingResult = {
+  agreements: string[];
+  tasks: Array<{ owner: string; task: string; dueDate: string }>;
+  openQuestions: string[];
+  generatedAt: string;
+};
 type MissionResult =
   | { summary: string; facts: Array<{ text: string; sourceNumbers: number[] }>; unknowns: string[]; conclusions: string[]; sources: MissionSource[]; generatedAt: string }
-  | { companies: [string, string, string] | string[]; rows: Array<{ criterion: string; values: [string, string, string] }>; recommendation: string; sources: MissionSource[]; generatedAt: string };
+  | { companies: [string, string, string] | string[]; rows: Array<{ criterion: string; values: [string, string, string] }>; recommendation: string; sources: MissionSource[]; generatedAt: string }
+  | MeetingResult;
 
 function formatCompletionTime(value: string) {
   const date = new Date(value);
@@ -31,6 +38,14 @@ function resultAsText(result: MissionResult) {
       ? result.sources.map((source, index) => `[${index + 1}] ${source.title || source.url} — ${source.url}`).join("\n")
       : "Wyszukiwanie nie zwróciło źródeł.";
     return `Porównanie\n\n${table}\n\nRekomendacja\n${result.recommendation}\n\nŹródła\n${sources}\n\n${completed}`;
+  }
+  if ("agreements" in result) {
+    const agreements = result.agreements.length ? result.agreements.map((item) => `- ${item}`).join("\n") : "Brak ustaleń.";
+    const tasks = result.tasks.length
+      ? result.tasks.map((item) => `- Kto: ${item.owner}; Co: ${item.task}; Do kiedy: ${item.dueDate}`).join("\n")
+      : "Brak zadań.";
+    const questions = result.openQuestions.length ? result.openQuestions.map((item) => `- ${item}`).join("\n") : "Brak pytań otwartych.";
+    return `Ustalenia\n${agreements}\n\nZadania\n${tasks}\n\nPytania otwarte\n${questions}\n\n${completed}`;
   }
   const facts = result.facts.length
     ? result.facts.map((fact) => `- ${fact.text} ${fact.sourceNumbers.map((number) => `[${number}]`).join("")}`).join("\n")
@@ -56,10 +71,20 @@ export default function Missions() {
   const criteriaReady = mission?.workflow !== "comparison" || (
     criteria.length >= 2 && criteria.length <= 5 && new Set(criteria.map((value) => value.toLocaleLowerCase("pl-PL"))).size === criteria.length
   );
+  const formReady = !!mission && mission.fields.every((field) => {
+    const value = fieldValues[field.name]?.trim() ?? "";
+    if (!value) return false;
+    if (field.minLines || field.maxLines) {
+      const lineCount = value.split(/\r?\n/).filter((line) => line.trim()).length;
+      if (field.minLines && lineCount < field.minLines) return false;
+      if (field.maxLines && lineCount > field.maxLines) return false;
+    }
+    return true;
+  });
 
   async function runMission(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!mission || mission.fields.some((field) => !fieldValues[field.name]?.trim()) || !criteriaReady) return;
+    if (!mission || !formReady || !criteriaReady) return;
     setBusy(true);
     setError("");
     setCopyMessage("");
@@ -100,10 +125,13 @@ export default function Missions() {
     </div>
     {mission && <form onSubmit={runMission} className="triage-form">
       {mission.fields.map((field) => <label key={field.name} htmlFor={`mission-${field.name}`}>{field.label}
-        <input id={`mission-${field.name}`} value={fieldValues[field.name] ?? ""} onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} maxLength={field.maxLength} required disabled={busy} />
+        {field.type === "textarea"
+          ? <textarea id={`mission-${field.name}`} value={fieldValues[field.name] ?? ""} onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} maxLength={field.maxLength} required disabled={busy} />
+          : <input id={`mission-${field.name}`} value={fieldValues[field.name] ?? ""} onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))} placeholder={field.description} maxLength={field.maxLength} required disabled={busy} />}
       </label>)}
       {mission.workflow === "comparison" && <p className="muted mission-help">Podaj od 2 do 5 różnych kryteriów, oddzielając je przecinkami.</p>}
-      <button type="submit" disabled={busy || mission.fields.some((field) => !fieldValues[field.name]?.trim()) || !criteriaReady}>{busy ? "Agent pracuje…" : "Uruchom misję"}</button>
+      {mission.workflow === "meeting" && <p className="muted mission-help">Wklej od 3 do 100 niepustych linii. Brakująca osoba lub termin zostaną wyraźnie oznaczone.</p>}
+      <button type="submit" disabled={busy || !formReady || !criteriaReady}>{busy ? "Agent pracuje…" : "Uruchom misję"}</button>
     </form>}
     {busy && <p className="muted" role="status">Agent pracuje…</p>}
     {error && <p className="error" role="alert">{error}</p>}
@@ -117,6 +145,14 @@ export default function Missions() {
         <h3>Rekomendacja</h3><p>{result.recommendation}</p>
         <h3>Źródła</h3>
         {result.sources.length ? <ol>{result.sources.map((source, index) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ol> : <p>Wyszukiwanie nie zwróciło żadnych źródeł.</p>}
+      </> : "agreements" in result ? <>
+        <h2>Notatka ze spotkania</h2>
+        <h3>Ustalenia</h3>
+        {result.agreements.length ? <ul>{result.agreements.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>Brak ustaleń.</p>}
+        <h3>Zadania</h3>
+        {result.tasks.length ? <ul>{result.tasks.map((item, index) => <li key={`${index}-${item.task}`}><strong>Kto:</strong> {item.owner}; <strong>Co:</strong> {item.task}; <strong>Do kiedy:</strong> {item.dueDate}</li>)}</ul> : <p>Brak zadań.</p>}
+        <h3>Pytania otwarte</h3>
+        {result.openQuestions.length ? <ul>{result.openQuestions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>Brak pytań otwartych.</p>}
       </> : <>
         <h2>Raport</h2>
         <h3>Podsumowanie</h3><p>{result.summary}</p>

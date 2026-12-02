@@ -1,11 +1,34 @@
 import { generateText, isStepCount, Output } from "ai";
 import { z } from "zod";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getAuthenticatedContext } from "@/lib/auth";
 import { chatModel, isModelConfigured, webSearchTool } from "@/lib/model";
 import { MAX_STEPS } from "@/lib/tools";
 import { getMission } from "@/lib/missions";
 
 export const maxDuration = 60;
+
+export async function GET(request: Request) {
+  const context = await getAuthenticatedContext();
+  if (!context) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
+
+  const missionId = new URL(request.url).searchParams.get("mission");
+  const mission = getMission(missionId);
+  if (!mission) return Response.json({ error: "Nie znaleziono wybranej misji." }, { status: 400 });
+
+  try {
+    const { data, error } = await context.supabase
+      .from("mission_runs")
+      .select("mission, input, result, created_at")
+      .eq("mission", mission.id)
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (error) throw error;
+    return Response.json({ runs: data ?? [] });
+  } catch (error) {
+    console.error("Nie udało się pobrać historii misji.", error);
+    return Response.json({ error: "Nie udało się wczytać ostatnich wykonań misji." }, { status: 500 });
+  }
+}
 
 const requestSchema = z.object({ missionId: z.string().min(1), input: z.record(z.string(), z.string()) });
 
@@ -232,8 +255,8 @@ async function createMeetingResult(notes: string, instructions: string) {
 }
 
 export async function POST(request: Request) {
-  const user = await getAuthenticatedUser();
-  if (!user) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
+  const context = await getAuthenticatedContext();
+  if (!context) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   if (!isModelConfigured()) return Response.json({ error: "Usługa agenta jest chwilowo niedostępna." }, { status: 503 });
 
   const body: unknown = await request.json().catch(() => null);
@@ -260,9 +283,21 @@ export async function POST(request: Request) {
   ) return Response.json({ error: "Sprawdź wymagane pola misji i ich długość." }, { status: 400 });
 
   try {
-    if (mission.workflow === "comparison") return await createComparison(checked.data.input, mission.instructions);
-    if (mission.workflow === "meeting") return await createMeetingResult(checked.data.input.notes, mission.instructions);
-    return await createReport(checked.data.input.topic.trim(), mission.instructions);
+    let response: Response;
+    if (mission.workflow === "comparison") response = await createComparison(checked.data.input, mission.instructions);
+    else if (mission.workflow === "meeting") response = await createMeetingResult(checked.data.input.notes, mission.instructions);
+    else response = await createReport(checked.data.input.topic.trim(), mission.instructions);
+
+    if (!response.ok) return response;
+    const result = await response.json();
+    const { error: saveError } = await context.supabase
+      .from("mission_runs")
+      .insert({ mission: mission.id, input: checked.data.input, result });
+    if (saveError) {
+      console.error("Nie udało się zapisać wyniku misji.", saveError);
+      return Response.json({ error: "Misja się wykonała, ale nie udało się zapisać wyniku. Spróbuj ponownie." }, { status: 500 });
+    }
+    return Response.json(result);
   } catch (cause) {
     const error = cause instanceof Error ? cause : null;
     const statusCode = cause && typeof cause === "object" && "statusCode" in cause && typeof cause.statusCode === "number"

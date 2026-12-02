@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MISSIONS } from "@/lib/missions";
 
@@ -16,6 +16,39 @@ type MissionResult =
   | { summary: string; facts: Array<{ text: string; sourceNumbers: number[] }>; unknowns: string[]; conclusions: string[]; sources: MissionSource[]; generatedAt: string }
   | { companies: [string, string, string] | string[]; rows: Array<{ criterion: string; values: [string, string, string] }>; recommendation: string; sources: MissionSource[]; generatedAt: string }
   | MeetingResult;
+type MissionRun = {
+  mission: string;
+  input: Record<string, unknown> | string;
+  result: MissionResult | string;
+  created_at: string;
+};
+
+function readStoredInput(value: MissionRun["input"]) {
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return { notes: value };
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+  return Object.fromEntries(Object.entries(parsed).map(([key, item]) => [key, typeof item === "string" ? item : String(item ?? "")]));
+}
+
+function readStoredResult(value: MissionRun["result"]): MissionResult | null {
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if ("rows" in parsed || "agreements" in parsed || "summary" in parsed) return parsed as MissionResult;
+  return null;
+}
 
 function formatCompletionTime(value: string) {
   const date = new Date(value);
@@ -66,6 +99,9 @@ export default function Missions() {
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
   const [result, setResult] = useState<MissionResult | null>(null);
+  const [runs, setRuns] = useState<MissionRun[]>([]);
+  const [runsLoading, setRunsLoading] = useState(false);
+  const [runsError, setRunsError] = useState("");
   const mission = MISSIONS.find((item) => item.id === selectedId);
   const criteriaValue = fieldValues.criteria ?? "";
   const criteria = criteriaValue.split(",").map((value) => value.trim()).filter(Boolean);
@@ -83,6 +119,25 @@ export default function Missions() {
     return true;
   });
 
+  useEffect(() => {
+    let active = true;
+    setRuns([]);
+    setRunsError("");
+    if (!mission) return () => { active = false; };
+    setRunsLoading(true);
+    fetch(`/api/misje?mission=${encodeURIComponent(mission.id)}`)
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error ?? "Nie udało się wczytać wykonań.");
+        if (active) setRuns(data.runs as MissionRun[]);
+      })
+      .catch((cause) => {
+        if (active) setRunsError(cause instanceof Error ? cause.message : "Nie udało się wczytać wykonań.");
+      })
+      .finally(() => { if (active) setRunsLoading(false); });
+    return () => { active = false; };
+  }, [mission?.id]);
+
   async function runMission(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!mission || (mission.workflow !== "meeting" && (!formReady || !criteriaReady))) return;
@@ -99,6 +154,9 @@ export default function Missions() {
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error ?? "Nie udało się wykonać misji. Spróbuj ponownie.");
       setResult(data as MissionResult);
+      const historyResponse = await fetch(`/api/misje?mission=${encodeURIComponent(mission.id)}`);
+      const historyData = await historyResponse.json().catch(() => null);
+      if (historyResponse.ok) setRuns(historyData.runs as MissionRun[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Nie udało się połączyć z agentem. Spróbuj ponownie.");
     } finally {
@@ -140,9 +198,36 @@ export default function Missions() {
       {mission.workflow === "meeting" && <p className="muted mission-help">Wklej od 3 do 100 niepustych linii. Brakująca osoba lub termin zostaną wyraźnie oznaczone.</p>}
       <button type="submit" disabled={busy || (mission.workflow !== "meeting" && (!formReady || !criteriaReady))}>{busy ? "Agent pracuje…" : "Uruchom misję"}</button>
     </form>}
+    {mission && <section className="mission-runs" aria-label={`Ostatnie wykonania misji ${mission.name}`}>
+      <h2>Ostatnie wykonania</h2>
+      {runsLoading && <p className="muted">Wczytuję historię…</p>}
+      {runsError && <p className="error" role="alert">{runsError}</p>}
+      {!runsLoading && !runsError && runs.length === 0 && <p className="muted">Brak zapisanych wykonań tej misji.</p>}
+      {runs.length > 0 && <ul>{runs.map((run, index) => {
+        const runInput = readStoredInput(run.input);
+        const preview = Object.values(runInput).map((value) => value.replace(/\s+/g, " ").trim()).filter(Boolean).join(" · ");
+        return <li key={`${run.created_at}-${index}`}>
+          <button type="button" className="mission-run-button" onClick={() => {
+            const savedResult = readStoredResult(run.result);
+            if (!savedResult) {
+              setRunsError("Nie udało się odczytać zapisanego wyniku.");
+              return;
+            }
+            setResult(savedResult);
+            setFieldValues(runInput);
+            setError("");
+            setCopyMessage("");
+            window.setTimeout(() => document.getElementById("mission-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+          }}>
+            <strong>{formatCompletionTime(run.created_at)}</strong>
+            {preview && <span>{preview.slice(0, 180)}{preview.length > 180 ? "…" : ""}</span>}
+          </button>
+        </li>;
+      })}</ul>}
+    </section>}
     {busy && <p className="muted" role="status">Agent pracuje…</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    {result && <article className="mission-result">
+    {result && <article id="mission-result" className="mission-result">
       {"rows" in result ? <>
         <h2>Porównanie</h2>
         <div className="mission-table-wrap"><table className="mission-table">

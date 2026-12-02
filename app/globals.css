@@ -260,6 +260,12 @@ input::placeholder {
 .mission-table tbody th { background: var(--card); }
 .mission-table td { white-space: pre-wrap; }
 .mission-completed-at { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
+.mission-runs { padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel-bg); }
+.mission-runs h2 { margin: 0 0 12px; font-size: 1.15rem; }
+.mission-runs ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mission-run-button { display: grid; width: 100%; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.mission-run-button:hover { border-color: var(--hover-border); background: var(--accent-soft); }
+.mission-run-button span { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
 .triage-form textarea {
   width: 100%; min-height: 260px; resize: vertical; padding: 14px;
   border: 1px solid var(--border); border-radius: 12px; background: var(--input-bg);

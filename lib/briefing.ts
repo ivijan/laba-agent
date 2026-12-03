@@ -94,8 +94,57 @@ async function zapiszBriefing(content: string, status: "ok" | "częściowy" | "b
   return data;
 }
 
-export function zapiszReakcjeWebhook(content: string, event: unknown) {
-  return zapiszBriefing(content, "ok", "webhook", event);
+export async function pobierzWebhookPoEventId(eventId: string) {
+  const supabase = createBriefingsClient();
+  const { data, error } = await supabase.from("briefings")
+    .select("id,created_at,content,status,trigger_type,sources,event_id")
+    .eq("event_id", eventId)
+    .maybeSingle();
+  if (error) throw new Error("Nie udało się sprawdzić, czy to zdarzenie webhook było już obsłużone.");
+  return data;
+}
+
+export async function zarezerwujZdarzenieWebhook(eventId: string, event: unknown) {
+  const supabase = createBriefingsClient();
+  const createdAt = new Date().toISOString();
+  const { data, error } = await supabase.from("briefings").insert({
+    created_at: createdAt,
+    content: "Przyjęto zdarzenie. Trwa przygotowanie reakcji.",
+    status: "przetwarzanie",
+    trigger_type: "webhook",
+    sources: event,
+    event_id: eventId,
+  }).select("id,created_at,content,status,trigger_type,sources,event_id").single();
+
+  if (error?.code === "23505") {
+    const existing = await pobierzWebhookPoEventId(eventId);
+    if (existing) return { briefing: existing, duplicate: true };
+  }
+  if (error || !data) throw new Error("Nie udało się zarejestrować zdarzenia webhook w tabeli briefings.");
+  return { briefing: data, duplicate: false };
+}
+
+export async function zapiszReakcjeWebhook(briefingId: number | string, content: string) {
+  const supabase = createBriefingsClient();
+  const { data: current, error: readError } = await supabase.from("briefings").select("created_at").eq("id", briefingId).single();
+  if (readError || !current) throw new Error("Nie udało się odczytać zarejestrowanego zdarzenia webhook.");
+  const contentWithTime = `${content}\n\nUtworzono: ${czasBriefinguWarszawa(current.created_at)}`;
+  const { data, error } = await supabase.from("briefings")
+    .update({ content: contentWithTime, status: "ok" })
+    .eq("id", briefingId)
+    .select("id,created_at,content,status,trigger_type,sources,event_id")
+    .single();
+  if (error || !data) throw new Error("Nie udało się zapisać reakcji webhook w tabeli briefings.");
+  return data;
+}
+
+export async function oznaczWebhookBlad(briefingId: number | string, reason: string) {
+  const supabase = createBriefingsClient();
+  const { data: current, error: readError } = await supabase.from("briefings").select("created_at").eq("id", briefingId).single();
+  if (readError || !current) throw new Error("Nie udało się zaktualizować wpisu webhook.");
+  const content = `Nie udało się przygotować reakcji na zdarzenie. ${reason}\n\nUtworzono: ${czasBriefinguWarszawa(current.created_at)}`;
+  const { error } = await supabase.from("briefings").update({ content, status: "błąd" }).eq("id", briefingId);
+  if (error) throw new Error("Nie udało się zapisać błędu reakcji webhook.");
 }
 
 export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook") {

@@ -8,3 +8,5 @@ create table if not exists public.briefings (
 );
 alter table public.briefings enable row level security;
 grant all on table public.briefings to service_role;
+alter table public.briefings add column if not exists event_id text;
+create unique index if not exists briefings_event_id_unique on public.briefings (event_id) where event_id is not null;

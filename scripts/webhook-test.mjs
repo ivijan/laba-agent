@@ -26,7 +26,8 @@ if (!secret) {
     const body = await response.json().catch(() => null);
     console.log(`Status odpowiedzi: ${response.status}`);
     if (!badSecret && !badData) {
-      if (body?.briefing?.content) console.log(body.briefing.content);
+      if (body?.duplicate) console.log(body.message ?? "To zdarzenie jest powtórką.");
+      else if (body?.briefing?.content) console.log(body.briefing.content);
       else console.log(body?.error ?? "Serwer zwrócił nieoczekiwaną odpowiedź.");
     }
   } catch {

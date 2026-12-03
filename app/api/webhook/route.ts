@@ -1,6 +1,6 @@
 import { generateText } from "ai";
 import { isModelConfigured, briefingModel } from "@/lib/model";
-import { zapiszReakcjeWebhook } from "@/lib/briefing";
+import { oznaczWebhookBlad, zapiszReakcjeWebhook, zarezerwujZdarzenieWebhook } from "@/lib/briefing";
 
 export const maxDuration = 60;
 
@@ -21,7 +21,18 @@ export async function POST(request: Request) {
   if (!process.env.SUPABASE_SECRET_KEY) {
     return Response.json({ error: "Brak zmiennej SUPABASE_SECRET_KEY." }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
+  let reservation;
+  try {
+    reservation = await zarezerwujZdarzenieWebhook(body.event_id, body);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Nie udało się zarejestrować zdarzenia." }, { status: 500, headers: { "Cache-Control": "no-store" } });
+  }
+  const briefingId = reservation.briefing.id as number | string;
+  if (reservation.duplicate) {
+    return Response.json({ message: "To zdarzenie jest powtórką; zostało już obsłużone.", duplicate: true, briefing: reservation.briefing }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (!isModelConfigured()) {
+    await oznaczWebhookBlad(briefingId, "Brak zmiennej OPENROUTER_API_KEY.").catch(() => undefined);
     return Response.json({ error: "Brak zmiennej OPENROUTER_API_KEY." }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 
@@ -35,9 +46,11 @@ export async function POST(request: Request) {
     });
     const content = result.text.trim();
     if (!content) throw new Error("Model nie zwrócił reakcji na zdarzenie.");
-    const briefing = await zapiszReakcjeWebhook(content, event);
-    return Response.json({ briefing }, { headers: { "Cache-Control": "no-store" } });
+    const saved = await zapiszReakcjeWebhook(briefingId, content);
+    return Response.json({ duplicate: false, briefing: saved }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Nie udało się przygotować reakcji na zdarzenie." }, { status: 500, headers: { "Cache-Control": "no-store" } });
+    const message = error instanceof Error ? error.message : "Nie udało się przygotować reakcji na zdarzenie.";
+    await oznaczWebhookBlad(briefingId, message).catch(() => undefined);
+    return Response.json({ error: message }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }

@@ -99,7 +99,22 @@ export async function createImage(prompt: string): Promise<ImageResult> {
   }
 }
 
-export async function pobierzPogode(miasto: string, dzien: string) {
+export type WeatherFetchResult = {
+  error?: string;
+  pobrano?: string;
+  nazwaMiasta?: string;
+  miasto?: string;
+  kodKraju?: string;
+  strefa?: string;
+  dzien?: string;
+  opis?: string;
+  temperaturaMinC?: number;
+  temperaturaMaxC?: number;
+  prawdopodobienstwoOpadowProc?: number;
+  wiatrMaxKmh?: number;
+};
+
+export async function pobierzPogode(miasto: string, dzien: string): Promise<WeatherFetchResult> {
     const pobranoO = pobrano();
     if (!prawidlowaData(dzien)) return { error: "Podaj prawidłową datę w formacie RRRR-MM-DD.", pobrano: pobranoO };
 
@@ -241,7 +256,18 @@ const mapa = tool({
   },
 });
 
-export async function pobierzKursWaluty(waluta: string, kwota = 1) {
+export type CurrencyFetchResult = {
+  error?: string;
+  pobrano?: string;
+  walutaWejsciowa?: string;
+  kwotaWejsciowa?: number;
+  walutaWynikowa?: string;
+  kwotaWynikowa?: number;
+  kursPLN?: number;
+  dataKursu?: string;
+};
+
+export async function pobierzKursWaluty(waluta: string, kwota = 1): Promise<CurrencyFetchResult> {
     const kod = waluta.toUpperCase();
     const pobranoO = pobrano();
     if (kod === "PLN") return { walutaWejsciowa: "PLN", kwotaWejsciowa: kwota, walutaWynikowa: "PLN", kwotaWynikowa: Number(kwota.toFixed(2)), kursPLN: 1, dataKursu: pobranoO.slice(0, 10), pobrano: pobranoO };

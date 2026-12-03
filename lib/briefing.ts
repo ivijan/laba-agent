@@ -20,46 +20,104 @@ function xmlTag(item: string, name: string) {
   return match ? decodeXml(match[1]) : "";
 }
 
-export async function pobierzPrasowke(): Promise<{ articles: BriefingArticle[]; error?: string }> {
+export async function pobierzPrasowke(): Promise<{ articles: BriefingArticle[]; available: boolean; error?: string }> {
   try {
     const url = new URL("https://news.google.com/rss/search");
     url.search = new URLSearchParams({ q: `${TEMAT_PRASOWKI} when:7d`, hl: "pl", gl: "PL", ceid: "PL:pl" }).toString();
     const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(9_000) });
-    if (!response.ok) return { articles: [], error: `Google News nie odpowiada (HTTP ${response.status}).` };
+    if (!response.ok) return { articles: [], available: false, error: `Google News nie odpowiada (HTTP ${response.status}).` };
     const xml = await response.text();
     const articles = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map(([, item]) => {
       const sourceMatch = item.match(/<source(?:\s[^>]*)?>([\s\S]*?)<\/source>/i);
       return { title: xmlTag(item, "title"), source: sourceMatch ? decodeXml(sourceMatch[1]) : "Nieznany serwis", date: xmlTag(item, "pubDate"), link: xmlTag(item, "link") };
     }).filter((article) => article.title && article.link).slice(0, 3);
-    return { articles, ...(articles.length ? {} : { error: "Google News nie zwrócił wiadomości na podane tematy z ostatnich 7 dni." }) };
+    return { articles, available: true, ...(articles.length ? {} : { error: "Brak wiadomości z ostatnich 7 dni na wybrane tematy." }) };
   } catch {
-    return { articles: [], error: "Nie udało się połączyć z Google News." };
+    return { articles: [], available: false, error: "Nie udało się połączyć z Google News." };
   }
+}
+
+type SourceFetch<T> = { data: T; fetchedAt: string };
+
+async function pobierzZCzasem<T>(fetcher: () => Promise<T>, fallback: T): Promise<SourceFetch<T>> {
+  try {
+    const data = await fetcher();
+    return { data, fetchedAt: new Date().toISOString() };
+  } catch {
+    return { data: fallback, fetchedAt: new Date().toISOString() };
+  }
+}
+
+async function zapiszBriefing(content: string, status: "ok" | "częściowy" | "błąd", triggerType: "ręcznie" | "cron" | "webhook", sources: unknown) {
+  const supabase = createBriefingsClient();
+  const { data, error } = await supabase.from("briefings").insert({ content, status, trigger_type: triggerType, sources }).select("id,created_at,content,status,trigger_type,sources").single();
+  if (error || !data) throw new Error("Nie udało się zapisać briefingu w tabeli briefings.");
+  return data;
 }
 
 export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook") {
   if (!process.env.SUPABASE_SECRET_KEY) throw new Error("Brak zmiennej SUPABASE_SECRET_KEY.");
-  if (!isModelConfigured()) throw new Error("Brak zmiennej OPENROUTER_API_KEY.");
 
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  const [weather, eur, usd, press] = await Promise.all([
-    pobierzPogode("Warszawa", date).catch(() => ({ error: "Open-Meteo nie odpowiedział." })),
-    pobierzKursWaluty("EUR").catch(() => ({ error: "NBP nie odpowiedział dla EUR." })),
-    pobierzKursWaluty("USD").catch(() => ({ error: "NBP nie odpowiedział dla USD." })),
-    pobierzPrasowke(),
+  const [weatherResult, eurResult, usdResult, pressResult] = await Promise.all([
+    pobierzZCzasem(() => pobierzPogode("Warszawa", date), { error: "Open-Meteo nie odpowiedział." }),
+    pobierzZCzasem(() => pobierzKursWaluty("EUR"), { error: "NBP nie odpowiedział dla EUR." }),
+    pobierzZCzasem(() => pobierzKursWaluty("USD"), { error: "NBP nie odpowiedział dla USD." }),
+    pobierzZCzasem(pobierzPrasowke, { articles: [], available: false, error: "Google News nie odpowiedział." }),
   ]);
-  const sources = { weather, currency: { EUR: eur, USD: usd }, press: press.articles, errors: [weather.error, eur.error, usd.error, press.error].filter(Boolean) };
+  const { data: weather, fetchedAt: weatherFetchedAt } = weatherResult;
+  const { data: eur, fetchedAt: eurFetchedAt } = eurResult;
+  const { data: usd, fetchedAt: usdFetchedAt } = usdResult;
+  const { data: press, fetchedAt: pressFetchedAt } = pressResult;
+  const failures = [
+    ...(weather.error ? [`Pogoda (Open-Meteo): ${weather.error}`] : []),
+    ...(eur.error ? [`Kurs EUR (NBP): ${eur.error}`] : []),
+    ...(usd.error ? [`Kurs USD (NBP): ${usd.error}`] : []),
+    ...(!press.available || !press.articles.length ? [`Prasówka (Google News): ${press.error ?? "brak wiadomości"}`] : []),
+  ];
+  const sources = {
+    weather: { source: "Open-Meteo", dataDate: date, fetchedAt: weatherFetchedAt, data: weather },
+    currency: {
+      EUR: { source: "NBP, tabela A", dataDate: eur.dataKursu ?? null, fetchedAt: eurFetchedAt, data: eur },
+      USD: { source: "NBP, tabela A", dataDate: usd.dataKursu ?? null, fetchedAt: usdFetchedAt, data: usd },
+    },
+    press: { source: "Google News RSS", fetchedAt: pressFetchedAt, articles: press.articles, error: press.error },
+    missing: failures,
+  };
+  const hasData = !weather.error || !eur.error || !usd.error || press.articles.length > 0;
+  if (!hasData) {
+    const causes = failures.length ? failures.join("; ") : "Żadne źródło nie dostarczyło danych.";
+    try {
+      return await zapiszBriefing(`Nie udało się przygotować briefingu. ${causes}`, "błąd", triggerType, sources);
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith("Brak zmiennej")) throw error;
+      throw new Error("Nie udało się zapisać informacji o błędzie briefingu w bazie Supabase.");
+    }
+  }
+  if (!isModelConfigured()) throw new Error("Brak zmiennej OPENROUTER_API_KEY.");
+
   const promptSources = {
-    pogoda: weather,
-    kursy: { EUR: eur, USD: usd },
+    pogoda: weather.error ? { brak: weather.error } : {
+      miasto: weather.miasto,
+      data: weather.dzien,
+      opis: weather.opis,
+      temperaturaMinC: weather.temperaturaMinC,
+      temperaturaMaxC: weather.temperaturaMaxC,
+      prawdopodobienstwoOpadowProc: weather.prawdopodobienstwoOpadowProc,
+      wiatrMaxKmh: weather.wiatrMaxKmh,
+    },
+    kursy: {
+      EUR: eur.error ? { brak: eur.error } : { kursPLN: eur.kursPLN, dataKursu: eur.dataKursu },
+      USD: usd.error ? { brak: usd.error } : { kursPLN: usd.kursPLN, dataKursu: usd.dataKursu },
+    },
     wiadomosci: press.articles.map(({ title, source, date }) => ({ title, source, date })),
-    braki: sources.errors,
+    braki: failures,
   };
   let summary: string;
   try {
     const result = await generateText({
       model: briefingModel(),
-      instructions: "Napisz po polsku dokładnie 4–5 zdań porannego briefingu. Korzystaj wyłącznie z przekazanych danych, niczego nie dopowiadaj. Jeśli brakuje danych źródła lub wiadomości, napisz wprost, czego brakuje. Nie podawaj linków.",
+      instructions: "Napisz po polsku dokładnie 4–5 zdań porannego briefingu. Używaj wyłącznie przekazanych wartości i faktów, nie wyliczaj ani nie zgaduj brakujących danych. Jeśli brakuje danych, nazwij dokładnie brakujące źródło. Nie podawaj linków.",
       prompt: JSON.stringify(promptSources),
       timeout: { totalMs: 50_000 },
     });
@@ -69,13 +127,12 @@ export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook
     throw new Error("Nie udało się przygotować podsumowania briefingu przez model.");
   }
 
+  const missingNote = failures.length ? `\n\nBrak danych: ${failures.join("; ")}.` : "";
   const links = press.articles.length ? `\n\nWiadomości:\n${press.articles.map((article) => `- ${article.title} — ${article.source}, ${article.date}: ${article.link}`).join("\n")}` : "";
-  const content = `${summary}${links}`;
+  const content = `${summary}${missingNote}${links}`;
+  const status = failures.length ? "częściowy" : "ok";
   try {
-    const supabase = createBriefingsClient();
-    const { data, error } = await supabase.from("briefings").insert({ content, status: "ok", trigger_type: triggerType, sources }).select("id,created_at,content,status,trigger_type,sources").single();
-    if (error || !data) throw new Error("Nie udało się zapisać briefingu w tabeli briefings.");
-    return data;
+    return await zapiszBriefing(content, status, triggerType, sources);
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Brak zmiennej")) throw error;
     throw new Error("Nie udało się zapisać briefingu w bazie Supabase.");

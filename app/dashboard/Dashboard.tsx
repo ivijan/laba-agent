@@ -29,7 +29,7 @@ type DashboardResult = {
   miasta?: DashboardCityResult[];
 };
 
-type Briefing = { created_at: string; content: string; status: string } | null;
+type Briefing = { created_at: string; content: string; status: "ok" | "częściowy" | "błąd" } | null;
 
 const ZRODLA = [
   { id: "weather", nazwa: "Pogoda", zrodlo: "Open-Meteo" },
@@ -123,6 +123,7 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
         {briefing && (
           <section className="travel-summary" aria-labelledby="morning-briefing-title">
             <span className="dashboard-kicker">PORANNY BRIEFING</span>
+            <span className={`card-status${briefing.status === "ok" ? "" : " is-missing"}`}>{briefing.status}</span>
             <h2 id="morning-briefing-title">{new Intl.DateTimeFormat("pl-PL", { dateStyle: "full", timeZone: "Europe/Warsaw" }).format(new Date(briefing.created_at))}</h2>
             <p style={{ whiteSpace: "pre-line" }}>{briefing.content}</p>
           </section>

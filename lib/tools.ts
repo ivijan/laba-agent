@@ -99,6 +99,30 @@ export async function createImage(prompt: string): Promise<ImageResult> {
   }
 }
 
+export async function pobierzPogode(miasto: string, dzien: string) {
+    const pobranoO = pobrano();
+    if (!prawidlowaData(dzien)) return { error: "Podaj prawidłową datę w formacie RRRR-MM-DD.", pobrano: pobranoO };
+
+    const geocodeUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
+    geocodeUrl.search = new URLSearchParams({ name: miasto, count: "1", language: "pl", format: "json" }).toString();
+    const geocode = await pobierzJson<{
+      results?: Array<{ name: string; country?: string; country_code?: string; admin1?: string; latitude: number; longitude: number; timezone?: string }>;
+    }>(geocodeUrl.toString());
+    if (!geocode.ok) return { error: "Źródło nie odpowiada (Open-Meteo). Nie udało się sprawdzić miasta.", pobrano: pobranoO };
+    const miejsce = geocode.data.results?.[0];
+    if (!miejsce) return { error: `Nie znalazłem miasta „${miasto}”. Podaj nazwę wraz z regionem lub krajem.`, pobrano: pobranoO };
+    const daneMiejsca = { nazwaMiasta: miejsce.name, miasto: [miejsce.name, miejsce.admin1, miejsce.country].filter(Boolean).join(", "), kodKraju: miejsce.country_code, strefa: miejsce.timezone };
+    const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");
+    forecastUrl.search = new URLSearchParams({ latitude: String(miejsce.latitude), longitude: String(miejsce.longitude), daily: "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_speed_10m_max", timezone: "auto", start_date: dzien, end_date: dzien }).toString();
+    const forecast = await pobierzJson<{ daily?: { time?: string[]; weather_code?: number[]; temperature_2m_min?: number[]; temperature_2m_max?: number[]; precipitation_probability_max?: number[]; wind_speed_10m_max?: number[] } }>(forecastUrl.toString());
+    if (!forecast.ok) return { error: forecast.status === 400 || forecast.status === 404 ? "Brak prognozy dla tego dnia." : "Źródło nie odpowiada (Open-Meteo). Nie udało się sprawdzić prognozy.", ...daneMiejsca, pobrano: pobranoO };
+    const daily = forecast.data.daily;
+    const index = daily?.time?.indexOf(dzien) ?? -1;
+    if (!daily || index < 0 || daily.weather_code?.[index] === undefined) return { error: "Nie ma prognozy dla tego miasta i dnia.", ...daneMiejsca, pobrano: pobranoO };
+    const opisy: Record<number, string> = { 0: "bezchmurnie", 1: "przeważnie pogodnie", 2: "częściowe zachmurzenie", 3: "pochmurno", 45: "mgła", 48: "mgła osadzająca szadź", 51: "lekka mżawka", 53: "mżawka", 55: "silna mżawka", 56: "marznąca mżawka", 57: "silna marznąca mżawka", 61: "lekki deszcz", 63: "deszcz", 65: "silny deszcz", 66: "marznący deszcz", 67: "silny marznący deszcz", 71: "lekki śnieg", 73: "śnieg", 75: "silny śnieg", 77: "ziarna śniegu", 80: "przelotny deszcz", 81: "przelotny deszcz", 82: "ulewne przelotne opady", 85: "przelotny śnieg", 86: "silny przelotny śnieg", 95: "burza", 96: "burza z gradem", 99: "silna burza z gradem" };
+    return { ...daneMiejsca, dzien, opis: opisy[daily.weather_code[index]] ?? "nieznane warunki pogodowe", temperaturaMinC: daily.temperature_2m_min?.[index], temperaturaMaxC: daily.temperature_2m_max?.[index], prawdopodobienstwoOpadowProc: daily.precipitation_probability_max?.[index], wiatrMaxKmh: daily.wind_speed_10m_max?.[index], pobrano: pobranoO };
+}
+
 const pogoda = tool({
   description:
     "Sprawdza prognozę pogody w mieście dla konkretnego dnia. Użyj, gdy użytkownik pyta o pogodę lub planuje dzień. " +
@@ -108,114 +132,10 @@ const pogoda = tool({
     miasto: z.string().trim().min(2).max(100).describe("Miasto; dopisz region lub kraj, gdy nazwa jest niejednoznaczna"),
     dzien: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Dzień prognozy w formacie RRRR-MM-DD"),
   }),
-  execute: async ({ miasto, dzien }) => {
-    const pobranoO = pobrano();
-    if (!prawidlowaData(dzien)) return { error: "Podaj prawidłową datę w formacie RRRR-MM-DD.", pobrano: pobranoO };
-
-    const geocodeUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
-    geocodeUrl.search = new URLSearchParams({ name: miasto, count: "1", language: "pl", format: "json" }).toString();
-    const geocode = await pobierzJson<{
-      results?: Array<{
-        name: string;
-        country?: string;
-        country_code?: string;
-        admin1?: string;
-        latitude: number;
-        longitude: number;
-        timezone?: string;
-      }>;
-    }>(geocodeUrl.toString());
-    if (!geocode.ok) {
-      return { error: "Źródło nie odpowiada (Open-Meteo). Nie udało się sprawdzić miasta.", pobrano: pobranoO };
-    }
-
-    const miejsce = geocode.data.results?.[0];
-    if (!miejsce) return { error: `Nie znalazłem miasta „${miasto}”. Podaj nazwę wraz z regionem lub krajem.`, pobrano: pobranoO };
-    const daneMiejsca = {
-      nazwaMiasta: miejsce.name,
-      miasto: [miejsce.name, miejsce.admin1, miejsce.country].filter(Boolean).join(", "),
-      kodKraju: miejsce.country_code,
-      strefa: miejsce.timezone,
-    };
-
-    const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");
-    forecastUrl.search = new URLSearchParams({
-      latitude: String(miejsce.latitude),
-      longitude: String(miejsce.longitude),
-      daily: "weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,wind_speed_10m_max",
-      timezone: "auto",
-      start_date: dzien,
-      end_date: dzien,
-    }).toString();
-    const forecast = await pobierzJson<{
-      daily?: {
-        time?: string[];
-        weather_code?: number[];
-        temperature_2m_min?: number[];
-        temperature_2m_max?: number[];
-        precipitation_probability_max?: number[];
-        wind_speed_10m_max?: number[];
-      };
-    }>(forecastUrl.toString());
-    if (!forecast.ok) {
-      const error = forecast.status === 400 || forecast.status === 404
-        ? "Brak prognozy dla tego dnia. Open-Meteo udostępnia prognozę do 16 dni naprzód."
-        : "Źródło nie odpowiada (Open-Meteo). Nie udało się sprawdzić prognozy.";
-      return { error, ...daneMiejsca, pobrano: pobranoO };
-    }
-
-    const daily = forecast.data.daily;
-    if (!daily || !Array.isArray(daily.time)) {
-      return { error: "Serwis pogodowy zwrócił niepełną prognozę.", ...daneMiejsca, pobrano: pobranoO };
-    }
-    const index = daily.time.indexOf(dzien);
-    if (!daily || index < 0 || daily.weather_code?.[index] === undefined) {
-      return { error: "Nie ma prognozy dla tego miasta i dnia.", ...daneMiejsca, pobrano: pobranoO };
-    }
-
-    const opisyPogody: Record<number, string> = {
-      0: "bezchmurnie",
-      1: "przeważnie pogodnie",
-      2: "częściowe zachmurzenie",
-      3: "pochmurno",
-      45: "mgła",
-      48: "mgła osadzająca szadź",
-      51: "lekka mżawka",
-      53: "mżawka",
-      55: "silna mżawka",
-      56: "marznąca mżawka",
-      57: "silna marznąca mżawka",
-      61: "lekki deszcz",
-      63: "deszcz",
-      65: "silny deszcz",
-      66: "marznący deszcz",
-      67: "silny marznący deszcz",
-      71: "lekki śnieg",
-      73: "śnieg",
-      75: "silny śnieg",
-      77: "ziarna śniegu",
-      80: "przelotny deszcz",
-      81: "przelotny deszcz",
-      82: "ulewne przelotne opady",
-      85: "przelotny śnieg",
-      86: "silny przelotny śnieg",
-      95: "burza",
-      96: "burza z gradem",
-      99: "silna burza z gradem",
-    };
-    return {
-      ...daneMiejsca,
-      dzien,
-      opis: opisyPogody[daily.weather_code[index]] ?? "nieznane warunki pogodowe",
-      temperaturaMinC: daily.temperature_2m_min?.[index],
-      temperaturaMaxC: daily.temperature_2m_max?.[index],
-      prawdopodobienstwoOpadowProc: daily.precipitation_probability_max?.[index],
-      wiatrMaxKmh: daily.wind_speed_10m_max?.[index],
-      strefa: miejsce.timezone,
-      pobrano: pobranoO,
-    };
-  },
+  execute: async ({ miasto, dzien }) => pobierzPogode(miasto, dzien),
 });
+
+
 
 const MAP_CATEGORIES = {
   plaza: { label: "plaże", key: "natural", value: "beach" },
@@ -321,6 +241,18 @@ const mapa = tool({
   },
 });
 
+export async function pobierzKursWaluty(waluta: string, kwota = 1) {
+    const kod = waluta.toUpperCase();
+    const pobranoO = pobrano();
+    if (kod === "PLN") return { walutaWejsciowa: "PLN", kwotaWejsciowa: kwota, walutaWynikowa: "PLN", kwotaWynikowa: Number(kwota.toFixed(2)), kursPLN: 1, dataKursu: pobranoO.slice(0, 10), pobrano: pobranoO };
+    const url = `https://api.nbp.pl/api/exchangerates/rates/A/${encodeURIComponent(kod)}/?format=json`;
+    const result = await pobierzJson<{ rates?: Array<{ mid?: number; effectiveDate?: string }> }>(url, { Accept: "application/json" });
+    if (!result.ok) return { error: result.status === 404 ? `NBP nie ma aktualnego kursu waluty ${kod}.` : "Źródło nie odpowiada (NBP). Nie udało się sprawdzić kursu.", pobrano: pobranoO };
+    const kurs = result.data.rates?.[0];
+    if (typeof kurs?.mid !== "number") return { error: `NBP nie zwrócił kursu waluty ${kod}.`, pobrano: pobranoO };
+    return { walutaWejsciowa: kod, kwotaWejsciowa: kwota, walutaWynikowa: "PLN", kwotaWynikowa: Number((kwota * kurs.mid).toFixed(2)), kursPLN: kurs.mid, dataKursu: kurs.effectiveDate, pobrano: pobranoO };
+}
+
 const waluty = tool({
   description:
     "Sprawdza aktualny kurs średni waluty wobec polskiego złotego i przelicza kwotę w obie strony. " +
@@ -332,6 +264,7 @@ const waluty = tool({
     kierunek: z.enum(["waluta_na_pln", "pln_na_walute"]).optional().describe("Kierunek konwersji; domyślnie waluta_na_pln"),
   }),
   execute: async ({ waluta, kwota, kierunek }) => {
+    if (!kierunek || kierunek === "waluta_na_pln") return pobierzKursWaluty(waluta, kwota);
     const kod = waluta.toUpperCase();
     const pobranoO = pobrano();
     const kierunekKonwersji = kierunek ?? "waluta_na_pln";

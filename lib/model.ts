@@ -9,6 +9,7 @@ export const openrouter = createOpenRouter({
 
 // Model do rozmowy. Wyszukiwanie Google ("native") działa z modelami Gemini.
 export const MODEL_ID = process.env.OPENROUTER_MODEL || "google/gemini-3.8-flash";
+export const BRIEFING_MODEL_ID = process.env.OPENROUTER_BRIEFING_MODEL || MODEL_ID;
 
 // Model embeddingów: OPENROUTER_EMBEDDING_MODEL (sprawdzony: openai/text-embedding-3-small).
 // Zwrócony wektor dla „test” ma 1536 liczb; używaj tego modelu przy zapisie i wyszukiwaniu.
@@ -26,6 +27,10 @@ export const IMAGE_MODEL_ID = "google/gemini-3.1-flash-image-preview";
 
 export function chatModel() {
   return openrouter.chat(MODEL_ID);
+}
+
+export function briefingModel() {
+  return openrouter.chat(BRIEFING_MODEL_ID);
 }
 
 export function imageModel() {

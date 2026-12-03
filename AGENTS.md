@@ -14,5 +14,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Biblioteki: Next.js 16, AI SDK 7 (`ai`, `@ai-sdk/react`), `@openrouter/ai-sdk-provider`, `zod`. Zanim użyjesz funkcji z tych bibliotek, sprawdź ją w `node_modules/ai/docs/` albo w plikach typów — nazwy różnią się od starszych wersji (np. `instructions`, `inputSchema`, `stopWhen: isStepCount(n)`, `toUIMessageStream`).
 - Model i klucz są w jednym miejscu: `lib/model.ts`. Charakter chatbota: `lib/persona.ts`. Narzędzia agenta: `lib/tools.ts`.
 - Każdy endpoint w `app/api/` najpierw weryfikuje użytkownika przez `getAuthenticatedUser()` z `lib/auth.ts` i bez niego zwraca 401, zanim dotknie bazy albo modelu.
+- Świadomy wyjątek: endpointy automatyczne (cron i webhook) sprawdzają sekret w nagłówku `Authorization` zamiast sesji użytkownika.
+- Świadomy wyjątek: wspólna tabela `briefings` jest odczytywana i zapisywana wyłącznie po stronie serwera przez Supabase z kluczem secret; to połączenie nie służy do rozmów, wiadomości ani profili.
 - Supabase Auth używa `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Nie czytaj, nie wypisuj i nie zmieniaj wartości w `.env.local`. Możesz podawać tylko nazwy zmiennych.
 - Po zmianach uruchom `npm run build` i napraw błędy. Na końcu napisz w 3 punktach, co zrobiłeś i jak to sprawdzić w przeglądarce.

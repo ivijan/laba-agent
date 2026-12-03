@@ -29,6 +29,8 @@ type DashboardResult = {
   miasta?: DashboardCityResult[];
 };
 
+type Briefing = { created_at: string; content: string; status: string } | null;
+
 const ZRODLA = [
   { id: "weather", nazwa: "Pogoda", zrodlo: "Open-Meteo" },
   { id: "currency", nazwa: "Waluty", zrodlo: "NBP" },
@@ -48,7 +50,7 @@ function dzisiajWPolsce(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export default function Dashboard() {
+export default function Dashboard({ briefing }: { briefing: Briefing }) {
   const [miasto, setMiasto] = useState("Miami, Florida");
   const [miasto2, setMiasto2] = useState("Fort Lauderdale, Florida");
   const [porownaj, setPorownaj] = useState(false);
@@ -117,6 +119,14 @@ export default function Dashboard() {
             <Link href="/" className="ghost dashboard-nav-link">Wróć do czatu</Link>
           </nav>
         </header>
+
+        {briefing && (
+          <section className="travel-summary" aria-labelledby="morning-briefing-title">
+            <span className="dashboard-kicker">PORANNY BRIEFING</span>
+            <h2 id="morning-briefing-title">{new Intl.DateTimeFormat("pl-PL", { dateStyle: "full", timeZone: "Europe/Warsaw" }).format(new Date(briefing.created_at))}</h2>
+            <p style={{ whiteSpace: "pre-line" }}>{briefing.content}</p>
+          </section>
+        )}
 
         <form className={porownaj ? "trip-form is-comparing" : "trip-form"} onSubmit={sprawdz}>
           <label>

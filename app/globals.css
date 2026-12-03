@@ -403,6 +403,44 @@ h2 {
   overflow-y: auto;
 }
 
+.briefing-entry {
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.briefing-entry-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.briefing-entry-summary::-webkit-details-marker {
+  display: none;
+}
+
+.briefing-entry-summary time {
+  flex: 1 1 240px;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.briefing-entry-content {
+  padding: 0 18px 16px;
+  color: var(--text);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.briefing-entry-content p {
+  margin: 0;
+  white-space: pre-line;
+}
+
 .history-item {
   display: grid;
   gap: 3px;

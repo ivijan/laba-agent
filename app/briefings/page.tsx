@@ -21,13 +21,14 @@ async function BriefingsContent() {
         <div className="briefings-list">
           {briefings.length === 0 && <p className="history-empty">Nie ma jeszcze zapisanych briefingów.</p>}
           {briefings.map((briefing) => (
-            <article className="travel-summary" key={briefing.id}>
-              <div className="travel-card-heading">
-                <h2>{new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw", timeZoneName: "short" }).format(new Date(briefing.created_at))} (Europe/Warsaw)</h2>
+            <details className="briefing-entry" key={briefing.id}>
+              <summary className="briefing-entry-summary">
+                <time dateTime={briefing.created_at}>{new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw", timeZoneName: "short" }).format(new Date(briefing.created_at))} (Europe/Warsaw)</time>
+                <span className="card-status">{briefing.trigger_type}</span>
                 <span className={`card-status${briefing.status === "ok" ? "" : " is-missing"}`}>{briefing.status}</span>
-              </div>
-              <p style={{ whiteSpace: "pre-line" }}>{briefing.content}</p>
-            </article>
+              </summary>
+              <div className="briefing-entry-content"><p>{briefing.content}</p></div>
+            </details>
           ))}
         </div>
       </section>

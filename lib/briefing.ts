@@ -94,6 +94,10 @@ async function zapiszBriefing(content: string, status: "ok" | "częściowy" | "b
   return data;
 }
 
+export function zapiszReakcjeWebhook(content: string, event: unknown) {
+  return zapiszBriefing(content, "ok", "webhook", event);
+}
+
 export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook") {
   if (!process.env.SUPABASE_SECRET_KEY) throw new Error("Brak zmiennej SUPABASE_SECRET_KEY.");
 
@@ -199,4 +203,14 @@ export async function pobierzOstatniBriefing() {
   const { data, error } = await supabase.from("briefings").select("id,created_at,content,status,trigger_type,sources").order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error("Nie udało się odczytać briefingu z bazy Supabase.");
   return data;
+}
+
+export async function pobierzHistorieBriefingow() {
+  const supabase = createBriefingsClient();
+  const { data, error } = await supabase.from("briefings")
+    .select("id,created_at,content,status,trigger_type")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw new Error("Nie udało się odczytać historii briefingów z bazy Supabase.");
+  return data ?? [];
 }

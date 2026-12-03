@@ -124,7 +124,7 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
           <section className="travel-summary" aria-labelledby="morning-briefing-title">
             <span className="dashboard-kicker">PORANNY BRIEFING</span>
             <span className={`card-status${briefing.status === "ok" ? "" : " is-missing"}`}>{briefing.status}</span>
-            <h2 id="morning-briefing-title">{new Intl.DateTimeFormat("pl-PL", { dateStyle: "full", timeZone: "Europe/Warsaw" }).format(new Date(briefing.created_at))}</h2>
+            <h2 id="morning-briefing-title">{new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw", timeZoneName: "short" }).format(new Date(briefing.created_at))} (Europe/Warsaw)</h2>
             <p style={{ whiteSpace: "pre-line" }}>{briefing.content}</p>
           </section>
         )}

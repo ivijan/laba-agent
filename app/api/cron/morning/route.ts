@@ -1,4 +1,4 @@
-import { utworzBriefing } from "@/lib/briefing";
+import { czasBriefinguWarszawa, utworzBriefing } from "@/lib/briefing";
 
 export const maxDuration = 60;
 
@@ -9,8 +9,18 @@ export async function GET(request: Request) {
   }
   try {
     const triggerType = request.headers.has("x-vercel-cron-schedule") ? "cron" : "ręcznie";
-    const briefing = await utworzBriefing(triggerType);
-    return Response.json({ briefing }, { headers: { "Cache-Control": "no-store" } });
+    const result = await utworzBriefing(triggerType);
+    const briefing = result.briefing;
+    const summary = {
+      trigger: briefing.trigger_type,
+      status: briefing.status,
+      time: czasBriefinguWarszawa(briefing.created_at),
+    };
+    return Response.json({
+      summary,
+      ...(result.alreadyExists ? { message: "Dzisiejszy briefing cron już istnieje." } : {}),
+      briefing,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Nie udało się utworzyć briefingu." }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }

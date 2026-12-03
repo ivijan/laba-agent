@@ -48,9 +48,48 @@ async function pobierzZCzasem<T>(fetcher: () => Promise<T>, fallback: T): Promis
   }
 }
 
+function dzienWarszawski(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Warsaw",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function poczatekDniaUtc(dzien: string) {
+  const [year, month, day] = dzien.split("-").map(Number);
+  const reference = new Date(Date.UTC(year, month - 1, day, 12));
+  const offset = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Warsaw",
+    timeZoneName: "shortOffset",
+  }).formatToParts(reference).find(({ type }) => type === "timeZoneName")?.value;
+  const match = offset?.match(/^GMT(?:([+-])(\d{1,2})(?::(\d{2}))?)?$/);
+  if (!match) throw new Error("Nie udało się ustalić strefy czasowej Europe/Warsaw.");
+  const minutes = Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+  const offsetMs = (match[1] === "-" ? -minutes : minutes) * 60_000;
+  return new Date(Date.UTC(year, month - 1, day) - offsetMs);
+}
+
+export function czasBriefinguWarszawa(utcTimestamp: string) {
+  return `${new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/Warsaw",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(utcTimestamp))} (Europe/Warsaw)`;
+}
+
 async function zapiszBriefing(content: string, status: "ok" | "częściowy" | "błąd", triggerType: "ręcznie" | "cron" | "webhook", sources: unknown) {
   const supabase = createBriefingsClient();
-  const { data, error } = await supabase.from("briefings").insert({ content, status, trigger_type: triggerType, sources }).select("id,created_at,content,status,trigger_type,sources").single();
+  const createdAt = new Date().toISOString();
+  const contentWithTime = `${content}\n\nUtworzono: ${czasBriefinguWarszawa(createdAt)}`;
+  const { data, error } = await supabase.from("briefings").insert({ created_at: createdAt, content: contentWithTime, status, trigger_type: triggerType, sources }).select("id,created_at,content,status,trigger_type,sources").single();
   if (error || !data) throw new Error("Nie udało się zapisać briefingu w tabeli briefings.");
   return data;
 }
@@ -58,7 +97,23 @@ async function zapiszBriefing(content: string, status: "ok" | "częściowy" | "b
 export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook") {
   if (!process.env.SUPABASE_SECRET_KEY) throw new Error("Brak zmiennej SUPABASE_SECRET_KEY.");
 
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const startedAt = new Date();
+  const date = dzienWarszawski(startedAt);
+  if (triggerType === "cron") {
+    const todayStart = poczatekDniaUtc(date);
+    const tomorrowStart = poczatekDniaUtc(dzienWarszawski(new Date(todayStart.getTime() + 36 * 60 * 60 * 1000)));
+    const supabase = createBriefingsClient();
+    const { data: existing, error } = await supabase.from("briefings")
+      .select("id,created_at,content,status,trigger_type,sources")
+      .eq("trigger_type", "cron")
+      .gte("created_at", todayStart.toISOString())
+      .lt("created_at", tomorrowStart.toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error("Nie udało się sprawdzić, czy dzisiejszy briefing cron już istnieje.");
+    if (existing) return { briefing: existing, alreadyExists: true };
+  }
   const [weatherResult, eurResult, usdResult, pressResult] = await Promise.all([
     pobierzZCzasem(() => pobierzPogode("Warszawa", date), { error: "Open-Meteo nie odpowiedział." }),
     pobierzZCzasem(() => pobierzKursWaluty("EUR"), { error: "NBP nie odpowiedział dla EUR." }),
@@ -88,7 +143,7 @@ export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook
   if (!hasData) {
     const causes = failures.length ? failures.join("; ") : "Żadne źródło nie dostarczyło danych.";
     try {
-      return await zapiszBriefing(`Nie udało się przygotować briefingu. ${causes}`, "błąd", triggerType, sources);
+      return { briefing: await zapiszBriefing(`Nie udało się przygotować briefingu. ${causes}`, "błąd", triggerType, sources), alreadyExists: false };
     } catch (error) {
       if (error instanceof Error && error.message.startsWith("Brak zmiennej")) throw error;
       throw new Error("Nie udało się zapisać informacji o błędzie briefingu w bazie Supabase.");
@@ -132,7 +187,7 @@ export async function utworzBriefing(triggerType: "ręcznie" | "cron" | "webhook
   const content = `${summary}${missingNote}${links}`;
   const status = failures.length ? "częściowy" : "ok";
   try {
-    return await zapiszBriefing(content, status, triggerType, sources);
+    return { briefing: await zapiszBriefing(content, status, triggerType, sources), alreadyExists: false };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Brak zmiennej")) throw error;
     throw new Error("Nie udało się zapisać briefingu w bazie Supabase.");

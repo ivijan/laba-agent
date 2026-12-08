@@ -2,6 +2,7 @@ import { embed, generateImage, tool } from "ai";
 import { z } from "zod";
 import { IMAGE_MODEL_ID, MODEL_ID, embeddingModel, imageModel, webSearchTool } from "@/lib/model";
 import { getAuthenticatedContext } from "@/lib/auth";
+import type { AuthenticatedContext } from "@/lib/auth";
 
 // Narzędzia agenta. Opisy podpowiadają modelowi, kiedy warto ich użyć.
 export const MAX_STEPS = 6;
@@ -454,28 +455,32 @@ const czas = tool({
   },
 });
 
-const noteGlobal = globalThis as typeof globalThis & { __labaAgentNotes?: string[] };
-const zapisaneNotatki = (noteGlobal.__labaAgentNotes ??= []);
-
-const notatki = tool({
+function createNotesTool(supabase: AuthenticatedContext["supabase"]) {
+  return tool({
   description:
-    "Zapisuje notatkę w tymczasowej pamięci serwera albo pokazuje zapisane notatki. " +
+    "Zapisuje notatkę na prywatnym koncie użytkownika albo pokazuje jego zapisane notatki. " +
     "Użyj tylko, gdy użytkownik prosi o zapamiętanie/zapisanie czegoś lub o pokazanie notatek. " +
-    "Wybierz akcję zapisz lub pokaz. Notatki znikną po restarcie serwera i nie są trwałym archiwum.",
+    "Wybierz akcję zapisz lub pokaz. Notatki są prywatne dla konta i przechowywane trwale.",
   inputSchema: z.object({
     akcja: z.enum(["zapisz", "pokaz"]).describe("Czy zapisać nową notatkę, czy pokazać zapisane"),
     tresc: z.string().trim().min(1).max(1000).optional().describe("Treść nowej notatki; wymagane dla akcji zapisz"),
   }),
   execute: async ({ akcja, tresc }) => {
     const pobranoO = pobrano();
-    if (akcja === "pokaz") return { notatki: [...zapisaneNotatki], liczba: zapisaneNotatki.length, pobrano: pobranoO };
+    if (akcja === "pokaz") {
+      const { data, error } = await supabase.from("notes").select("content")
+        .order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      return { notatki: (data ?? []).map((note) => note.content), liczba: data?.length ?? 0, pobrano: pobranoO };
+    }
     const trescNotatki = tresc?.trim();
     if (!trescNotatki) return { error: "Podaj treść notatki do zapisania.", pobrano: pobranoO };
-    if (zapisaneNotatki.length >= 100) return { error: "Osiągnięto limit 100 notatek w pamięci serwera.", pobrano: pobranoO };
-    zapisaneNotatki.push(trescNotatki);
-    return { zapisano: trescNotatki, liczba: zapisaneNotatki.length, pobrano: pobranoO };
+    const { error } = await supabase.from("notes").insert({ content: trescNotatki });
+    if (error) throw error;
+    return { zapisano: trescNotatki, pobrano: pobranoO };
   },
-});
+  });
+}
 
 const generujObraz = tool({
   description:
@@ -552,7 +557,6 @@ export const agentTools = {
   wikipedia,
   kalkulator,
   czas,
-  notatki,
   diagnostyka,
   generujObraz,
   searchKnowledge,
@@ -572,8 +576,10 @@ export async function runTravelTool<T = unknown>(name: TravelToolName, input: un
 
 export function createTaskAgentTools(
   counter: { count: number },
+  supabase: AuthenticatedContext["supabase"],
   saveProfile: (input: { name?: string; facts: Record<string, string> }) => Promise<unknown>,
 ) {
+  const notatki = createNotesTool(supabase);
   const zapiszProfil = tool({
     description:
       "Zapisuje trwałą informację o użytkowniku wyłącznie wtedy, gdy mówi o sobie wprost i bezpośrednio jako o fakcie. " +
@@ -589,7 +595,7 @@ export function createTaskAgentTools(
   });
   const localToolNames = new Set<string>();
   const tools = Object.fromEntries(
-    Object.entries({ ...agentTools, zapiszProfil }).map(([name, definition]) => {
+    Object.entries({ ...agentTools, notatki, zapiszProfil }).map(([name, definition]) => {
       const executable = definition as unknown as {
         execute?: (...args: unknown[]) => Promise<unknown>;
       };

@@ -47,14 +47,18 @@ export async function POST(req: Request) {
     return Response.json({ error: "Brak OPENROUTER_API_KEY w konfiguracji." }, { status: 500 });
   }
 
-  const body = await req.json().catch(() => null);
+  const rawBody = await req.text().catch(() => "");
+  if (rawBody.length > 6_000_000) {
+    return Response.json({ error: "Żądanie jest za duże." }, { status: 413 });
+  }
+  const body = (() => { try { return JSON.parse(rawBody); } catch { return null; } })();
   if (body?.mode === "chat") return chat(body.messages, body.conversationId, context);
   if (body?.mode === "analyze") return analyze(body.text);
   return Response.json({ error: 'Nieznany tryb. Użyj mode: "chat" albo "analyze".' }, { status: 400 });
 }
 
 async function chat(messages: UIMessage[] | undefined, conversationId: unknown, context: AuthenticatedContext) {
-  if (!Array.isArray(messages) || messages.length === 0) {
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
     return Response.json({ error: "Brak wiadomości." }, { status: 400 });
   }
 
@@ -83,15 +87,17 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   }
   if (!conversation) return Response.json({ error: "Nie znaleziono." }, { status: 404 });
 
-  const { data: savedMessages, error: savedMessagesError } = await supabase
+  const { data: savedMessageRows, error: savedMessagesError } = await supabase
     .from("messages")
     .select("id, role, content")
     .eq("conversation_id", conversationKey)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: false })
+    .limit(100);
   if (savedMessagesError) {
     console.error("Nie udało się wczytać wiadomości:", savedMessagesError);
     return Response.json({ error: "Nie udało się wczytać rozmowy z bazy." }, { status: 500 });
   }
+  const savedMessages = (savedMessageRows ?? []).reverse();
 
   const { data: profileRows, error: profileError } = await supabase
     .from("user_profiles")
@@ -112,6 +118,9 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     return "";
   }).filter(Boolean).join("\n").trim();
   if (!userContent) return Response.json({ error: "Wiadomość jest pusta." }, { status: 400 });
+  if (userContent.length > 4000) {
+    return Response.json({ error: "Wiadomość jest za długa (limit 4000 znaków)." }, { status: 400 });
+  }
   const hasOnboardingAnswer = userMessage.parts.some(
     (part) => part.type === "text" && part.text.trim() && part.text.trim() !== "Opisz to zdjęcie.",
   );
@@ -163,7 +172,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   let sawToolError = false;
   const startedAt = Date.now();
   const toolCallCounter = { count: 0 };
-  const { tools: taskTools, localToolNames } = createTaskAgentTools(toolCallCounter, async ({ name, facts }) => {
+  const { tools: taskTools, localToolNames } = createTaskAgentTools(toolCallCounter, supabase, async ({ name, facts }) => {
     if (Object.keys(facts).some((key) => /^user_?id$/i.test(key))) {
       return { error: "Id użytkownika wynika z sesji i nie jest zapisywany jako preferencja." };
     }

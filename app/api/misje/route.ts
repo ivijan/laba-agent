@@ -4,6 +4,7 @@ import { getAuthenticatedContext } from "@/lib/auth";
 import { chatModel, isModelConfigured, webSearchTool } from "@/lib/model";
 import { MAX_STEPS } from "@/lib/tools";
 import { getMission } from "@/lib/missions";
+import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
 
 export const maxDuration = 60;
 
@@ -257,6 +258,8 @@ async function createMeetingResult(notes: string, instructions: string) {
 export async function POST(request: Request) {
   const context = await getAuthenticatedContext();
   if (!context) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
+  const usage = await checkAndRecordUsage(context.user, "/api/misje");
+  if (!usage.allowed) return usageLimitResponse(usage);
   if (!isModelConfigured()) return Response.json({ error: "Usługa agenta jest chwilowo niedostępna." }, { status: 503 });
 
   const body: unknown = await request.json().catch(() => null);

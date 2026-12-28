@@ -57,12 +57,14 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
   const [data, setData] = useState(dzisiajWPolsce);
   const [wynik, setWynik] = useState<DashboardResult | null>(null);
   const [blad, setBlad] = useState("");
+  const [bladPodsumowania, setBladPodsumowania] = useState("");
   const [ladowanie, setLadowanie] = useState(false);
 
   async function pobierzDane() {
     if (ladowanie) return;
     setLadowanie(true);
     setBlad("");
+    setBladPodsumowania("");
     setWynik(null);
     const response = await fetch("/api/dashboard", {
       method: "POST",
@@ -73,7 +75,8 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
     setLadowanie(false);
     if (!response?.ok || !body) {
       const message = body?.error ?? "Nie udało się pobrać danych. Spróbuj ponownie.";
-      setBlad(message);
+      if (response?.status === 429 || response?.status === 503) setBladPodsumowania(message);
+      else setBlad(message);
       return;
     }
     setWynik(body as DashboardResult);
@@ -238,6 +241,12 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
               <span className="dashboard-kicker">{wynik.porownanie ? "REKOMENDACJA AGENTA" : "PODSUMOWANIE AGENTA"}</span>
               <p>{wynik.podsumowanie}</p>
             </section>
+          </section>
+        )}
+        {bladPodsumowania && !ladowanie && (
+          <section className="travel-summary" aria-live="polite" aria-label="Podsumowanie agenta">
+            <span className="dashboard-kicker">PODSUMOWANIE AGENTA</span>
+            <p role="alert">{bladPodsumowania}</p>
           </section>
         )}
       </div>

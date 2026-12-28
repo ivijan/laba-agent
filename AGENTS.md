@@ -16,5 +16,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Każdy endpoint w `app/api/` najpierw weryfikuje użytkownika przez `getAuthenticatedUser()` z `lib/auth.ts` i bez niego zwraca 401, zanim dotknie bazy albo modelu.
 - Świadomy wyjątek: endpointy automatyczne (cron i webhook) sprawdzają sekret w nagłówku `Authorization` zamiast sesji użytkownika.
 - Świadomy wyjątek: wspólna tabela `briefings` jest odczytywana i zapisywana wyłącznie po stronie serwera przez Supabase z kluczem secret; to połączenie nie służy do rozmów, wiadomości ani profili.
+- Świadomy wyjątek: tabela `api_usage` jest odczytywana i zapisywana wyłącznie po stronie serwera przez Supabase z kluczem secret, po potwierdzeniu sesji użytkownika; służy tylko do wspólnego limitu użycia.
 - Supabase Auth używa `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Nie czytaj, nie wypisuj i nie zmieniaj wartości w `.env.local`. Możesz podawać tylko nazwy zmiennych.
 - Po zmianach uruchom `npm run build` i napraw błędy. Na końcu napisz w 3 punktach, co zrobiłeś i jak to sprawdzić w przeglądarce.

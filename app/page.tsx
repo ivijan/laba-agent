@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth";
+import { isAdministrator } from "@/lib/admin";
 import { BOT_INTRO, BOT_NAME, IMAGE_SUGGESTIONS } from "@/lib/persona";
 import Chat from "./components/Chat";
 
@@ -31,6 +32,7 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: stri
         intro={BOT_INTRO}
         imageSuggestions={IMAGE_SUGGESTIONS}
         requestedConversationId={typeof params.id === "string" ? params.id : undefined}
+        isAdministrator={isAdministrator(user.email)}
         userEmail={user.email ?? ""}
         userName={displayName}
         userAvatarUrl={avatarUrl}

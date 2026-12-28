@@ -259,6 +259,7 @@ export default function Chat({
   intro,
   imageSuggestions,
   requestedConversationId,
+  isAdministrator,
   userEmail,
   userName,
   userAvatarUrl,
@@ -267,6 +268,7 @@ export default function Chat({
   intro: string;
   imageSuggestions: string[];
   requestedConversationId?: string;
+  isAdministrator: boolean;
   userEmail: string;
   userName: string;
   userAvatarUrl?: string;
@@ -279,6 +281,13 @@ export default function Chat({
   const [interruptedMessages, setInterruptedMessages] = useState<Set<string>>(() => new Set());
   const transport = useMemo(() => new DefaultChatTransport<AgentMessage>({
     api: "/api/agent",
+    fetch: async (input, init) => {
+      const response = await globalThis.fetch(input, init);
+      if (response.ok) return response;
+      const data = await response.clone().json().catch(() => null);
+      if (typeof data?.error === "string") throw new Error(data.error);
+      return response;
+    },
     prepareSendMessagesRequest: ({ messages }) => ({
       body: {
         mode: "chat",
@@ -545,7 +554,7 @@ export default function Chat({
             <Link href="/misje" className="header-link">Misje</Link>
             <Link href="/email-triage" className="header-link">Triage</Link>
             <Link href="/profile" className="header-link">Profil</Link>
-            <Link href="/upload" className="header-link">Baza wiedzy</Link>
+            {isAdministrator && <Link href="/upload" className="header-link">Baza wiedzy</Link>}
             <Link href="/dashboard" className="header-link">Podróż</Link>
           </div>
         </div>
@@ -563,7 +572,7 @@ export default function Chat({
         ))}
         {status === "submitted" && <div className="message assistant muted">Piszę…</div>}
         {generating && <div className="message assistant muted">Generuję obraz…</div>}
-        {error && <p className="error">Coś poszło nie tak. Spróbuj ponownie.</p>}
+        {error && <p className="error">{error.message || "Nie udało się wysłać wiadomości."}</p>}
       </div>
 
       {photo && (

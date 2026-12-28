@@ -5,13 +5,18 @@ import {
   createUIMessageStreamResponse,
   generateText,
   isStepCount,
+  simulateReadableStream,
   streamText,
   toUIMessageStream,
+  type TextStreamPart,
   type UIMessage,
 } from "ai";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { ANALYSIS_INSTRUCTIONS, INSTRUCTIONS, SYSTEM_PROMPT, analysisSchema } from "@/lib/persona";
 import { getAuthenticatedContext, type AuthenticatedContext } from "@/lib/auth";
+import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { containsBlockedPrompt, INPUT_REJECTION_MESSAGE } from "@/lib/input-security";
+import { containsRestrictedOutput, OUTPUT_REJECTION_MESSAGE } from "@/lib/response-security";
 import {
   MAX_STEPS,
   MAX_TASK_DURATION_MS,
@@ -42,6 +47,8 @@ export async function POST(req: Request) {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  const usage = await checkAndRecordUsage(context.user, "/api/agent");
+  if (!usage.allowed) return usageLimitResponse(usage);
 
   if (!isModelConfigured()) {
     return Response.json({ error: "Brak OPENROUTER_API_KEY w konfiguracji." }, { status: 500 });
@@ -52,12 +59,12 @@ export async function POST(req: Request) {
     return Response.json({ error: "Żądanie jest za duże." }, { status: 413 });
   }
   const body = (() => { try { return JSON.parse(rawBody); } catch { return null; } })();
-  if (body?.mode === "chat") return chat(body.messages, body.conversationId, context);
+  if (body?.mode === "chat") return chat(body.messages, body.conversationId, context, req.signal);
   if (body?.mode === "analyze") return analyze(body.text);
   return Response.json({ error: 'Nieznany tryb. Użyj mode: "chat" albo "analyze".' }, { status: 400 });
 }
 
-async function chat(messages: UIMessage[] | undefined, conversationId: unknown, context: AuthenticatedContext) {
+async function chat(messages: UIMessage[] | undefined, conversationId: unknown, context: AuthenticatedContext, requestSignal: AbortSignal) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
     return Response.json({ error: "Brak wiadomości." }, { status: 400 });
   }
@@ -71,8 +78,21 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   }
 
   const userMessage = messages.at(-1);
-  if (!userMessage || userMessage.role !== "user") {
+  if (!userMessage || userMessage.role !== "user" || !Array.isArray(userMessage.parts)) {
     return Response.json({ error: "Ostatnia wiadomość musi pochodzić od użytkownika." }, { status: 400 });
+  }
+  const userContent = userMessage.parts.map((part) => {
+    if (!part || typeof part !== "object") return "";
+    if (part.type === "text" && typeof part.text === "string") return part.text;
+    if (part.type === "file" && typeof part.mediaType === "string" && part.mediaType.startsWith("image/")) return "[obraz]";
+    return "";
+  }).filter(Boolean).join("\n").trim();
+  if (!userContent) return Response.json({ error: "Wpisz wiadomość, zanim wyślesz ją do agenta." }, { status: 400 });
+  if (userContent.length > 4000) {
+    return Response.json({ error: "Wiadomość może mieć najwyżej 4000 znaków." }, { status: 400 });
+  }
+  if (containsBlockedPrompt(userContent)) {
+    return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
   }
 
   const { supabase } = context;
@@ -97,7 +117,9 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     console.error("Nie udało się wczytać wiadomości:", savedMessagesError);
     return Response.json({ error: "Nie udało się wczytać rozmowy z bazy." }, { status: 500 });
   }
-  const savedMessages = (savedMessageRows ?? []).reverse();
+  const savedMessages = (savedMessageRows ?? []).reverse().filter((message) =>
+    typeof message.content === "string" && !containsBlockedPrompt(message.content),
+  );
 
   const { data: profileRows, error: profileError } = await supabase
     .from("user_profiles")
@@ -112,21 +134,12 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     ? savedProfile.preferences
     : {};
 
-  const userContent = userMessage.parts.map((part) => {
-    if (part.type === "text") return part.text;
-    if (part.type === "file" && part.mediaType.startsWith("image/")) return "[obraz]";
-    return "";
-  }).filter(Boolean).join("\n").trim();
-  if (!userContent) return Response.json({ error: "Wiadomość jest pusta." }, { status: 400 });
-  if (userContent.length > 4000) {
-    return Response.json({ error: "Wiadomość jest za długa (limit 4000 znaków)." }, { status: 400 });
-  }
   const hasOnboardingAnswer = userMessage.parts.some(
-    (part) => part.type === "text" && part.text.trim() && part.text.trim() !== "Opisz to zdjęcie.",
+    (part) => part?.type === "text" && typeof part.text === "string" && part.text.trim() && part.text.trim() !== "Opisz to zdjęcie.",
   );
   const containsUnsupportedFile = messages.some(
-    (message) => Array.isArray(message.parts) && message.parts.some(
-      (part) => part.type === "file" && !ALLOWED_IMAGES.includes(part.mediaType),
+    (message) => Boolean(message) && Array.isArray(message.parts) && message.parts.some(
+      (part) => part && typeof part === "object" && part.type === "file" && !ALLOWED_IMAGES.includes(part.mediaType),
     ),
   );
   if (containsUnsupportedFile) {
@@ -158,8 +171,8 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   // Zdjęcia od użytkownika: przepuszczamy tylko jpg, png i webp.
   const badFile = messages.some(
     (message) =>
-      Array.isArray(message.parts) &&
-      message.parts.some((part) => part.type === "file" && !ALLOWED_IMAGES.includes(part.mediaType)),
+      Boolean(message) && Array.isArray(message.parts) &&
+      message.parts.some((part) => part && typeof part === "object" && part.type === "file" && !ALLOWED_IMAGES.includes(part.mediaType)),
   );
   if (badFile) {
     return Response.json({ error: "Można dodać tylko zdjęcie jpg, png albo webp." }, { status: 400 });
@@ -173,6 +186,9 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   const startedAt = Date.now();
   const toolCallCounter = { count: 0 };
   const { tools: taskTools, localToolNames } = createTaskAgentTools(toolCallCounter, supabase, async ({ name, facts }) => {
+    if (containsRestrictedOutput(JSON.stringify({ name, facts }))) {
+      return { error: "Nie mogę zapisać tej informacji." };
+    }
     if (Object.keys(facts).some((key) => /^user_?id$/i.test(key))) {
       return { error: "Id użytkownika wynika z sesji i nie jest zapisywany jako preferencja." };
     }
@@ -203,7 +219,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     }
     const remembered = [name ? `imię: ${name}` : "", ...Object.entries(facts).map(([key, value]) => `${key}: ${value}`)].filter(Boolean);
     return { zapisano: remembered };
-  });
+  }, () => checkAndRecordUsage(context.user, "/api/agent/image"));
   const stepSummaries: Array<{ number: number; tools: string[] }> = [];
   const result = streamText({
     model: chatModel(),
@@ -223,6 +239,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     ],
     timeout: { totalMs: MAX_TASK_DURATION_MS, toolMs: MAX_TOOL_DURATION_MS },
     toolCallConcurrency: 1,
+    abortSignal: requestSignal,
     prepareStep: ({ steps }) => {
       const previousToolFailed = steps.some((step) =>
         step.content.some((part) => part.type === "tool-error") ||
@@ -257,10 +274,29 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     },
   });
 
-  // 3. Odsyłamy odpowiedź kawałek po kawałku, razem ze źródłami i informacjami o odpowiedzi.
+  // Buforujemy odpowiedź, aby odfiltrować ją przed wysłaniem pierwszego fragmentu do przeglądarki.
+  const bufferedParts: TextStreamPart<typeof taskTools>[] = [];
+  let answer = "";
+  for await (const part of result.stream) {
+    bufferedParts.push(part);
+    if (part.type === "text-delta") answer += part.text;
+  }
+  const restrictedAnswer = containsRestrictedOutput(answer);
+  let insertedRefusal = false;
+  const safeParts = restrictedAnswer
+    ? bufferedParts.filter((part) => {
+        if (part.type !== "text-delta") return true;
+        if (insertedRefusal) return false;
+        insertedRefusal = true;
+        part.text = OUTPUT_REJECTION_MESSAGE;
+        return true;
+      })
+    : bufferedParts;
+
+  // Po sprawdzeniu odtwarzamy strumień UI, zachowując źródła, narzędzia i metadane.
   return createUIMessageStreamResponse({
     stream: toUIMessageStream<typeof taskTools, UIMessage<AgentMetadata>>({
-      stream: result.stream,
+      stream: simulateReadableStream({ chunks: safeParts }),
       originalMessages: messages as UIMessage<AgentMetadata>[],
       tools: taskTools,
       sendSources: true,
@@ -297,14 +333,16 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
         }
         if (!(savedMessages?.length)) {
           let title = "Rozmowa ze Studio Nova";
+          const titleUsage = await checkAndRecordUsage(context.user, "/api/agent/title");
           try {
+            if (!titleUsage.allowed) throw new Error("Nie można teraz wygenerować tytułu.");
             const generated = await generateText({
               model: chatModel(),
               instructions: `${SYSTEM_PROMPT}\n\nNadaj tej rozmowie krótki tytuł po polsku: dokładnie 3–5 słów, bez cudzysłowów i kropki. Oprzyj go na wiadomości klienta i swojej odpowiedzi. Zwróć wyłącznie tytuł.`,
               prompt: `Wiadomość klienta: ${userContent}\nOdpowiedź agenta: ${answer}`,
             });
             const candidate = generated.text.trim().replace(/["'“”„.]+/g, "").replace(/\s+/g, " ");
-            if (candidate.split(" ").length >= 3 && candidate.split(" ").length <= 5) title = candidate;
+            if (!containsRestrictedOutput(candidate) && candidate.split(" ").length >= 3 && candidate.split(" ").length <= 5) title = candidate;
           } catch (titleGenerationError) {
             console.error("Nie udało się nadać tytułu rozmowie:", titleGenerationError);
           }
@@ -352,6 +390,7 @@ async function analyze(rawText: unknown) {
   if (text.length > 4000) {
     return Response.json({ error: "Wiadomość jest za długa (limit 4000 znaków)." }, { status: 400 });
   }
+  if (containsBlockedPrompt(text)) return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
 
   try {
     // Model ma zwrócić dane dokładnie w kształcie analysisSchema.
@@ -366,6 +405,9 @@ async function analyze(rawText: unknown) {
     const checked = analysisSchema.safeParse(output);
     if (!checked.success) {
       return Response.json({ error: "Model zwrócił dane w złym formacie." }, { status: 502 });
+    }
+    if (containsRestrictedOutput(JSON.stringify(checked.data))) {
+      return Response.json({ error: OUTPUT_REJECTION_MESSAGE }, { status: 502 });
     }
     return Response.json(checked.data);
   } catch {

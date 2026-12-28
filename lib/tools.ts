@@ -3,6 +3,8 @@ import { z } from "zod";
 import { IMAGE_MODEL_ID, MODEL_ID, embeddingModel, imageModel, webSearchTool } from "@/lib/model";
 import { getAuthenticatedContext } from "@/lib/auth";
 import type { AuthenticatedContext } from "@/lib/auth";
+import type { UsageLimitResult } from "@/lib/usage-limit";
+import { containsRestrictedOutput } from "@/lib/response-security";
 
 // Narzędzia agenta. Opisy podpowiadają modelowi, kiedy warto ich użyć.
 export const MAX_STEPS = 6;
@@ -475,6 +477,7 @@ function createNotesTool(supabase: AuthenticatedContext["supabase"]) {
     }
     const trescNotatki = tresc?.trim();
     if (!trescNotatki) return { error: "Podaj treść notatki do zapisania.", pobrano: pobranoO };
+    if (containsRestrictedOutput(trescNotatki)) return { error: "Nie mogę zapisać tej notatki.", pobrano: pobranoO };
     const { error } = await supabase.from("notes").insert({ content: trescNotatki });
     if (error) throw error;
     return { zapisano: trescNotatki, pobrano: pobranoO };
@@ -482,19 +485,29 @@ function createNotesTool(supabase: AuthenticatedContext["supabase"]) {
   });
 }
 
-const generujObraz = tool({
+function createImageTool(checkUsage?: () => Promise<UsageLimitResult>) {
+  return tool({
   description:
     "Generuje obraz na podstawie opisu. Użyj, gdy użytkownik prosi o grafikę, plakat, logo, ilustrację lub zdjęcie. " +
     "Obraz zobaczy użytkownik w rozmowie — nie wklejaj go do odpowiedzi.",
   inputSchema: z.object({
     opis: z.string().min(1).max(MAX_IMAGE_PROMPT).describe("Dokładny opis obrazu: co na nim jest, styl, kolory"),
   }),
-  execute: async ({ opis }) => createImage(opis),
+  execute: async ({ opis }) => {
+    if (checkUsage) {
+      const usage = await checkUsage();
+      if (!usage.allowed) return { error: usage.message };
+    }
+    return createImage(opis);
+  },
   toModelOutput: ({ output }) => ({
     type: "text",
     value: output.error ? `Błąd: ${output.error}` : "obraz wygenerowany",
   }),
-});
+  });
+}
+
+const generujObraz = createImageTool();
 
 const diagnostyka = tool({
   description:
@@ -547,6 +560,17 @@ const searchKnowledge = tool({
       return { error: "Nie udało się przeszukać bazy wiedzy." };
     }
   },
+  toModelOutput: ({ output }) => {
+    if (!output || typeof output !== "object" || !("matches" in output) || !Array.isArray(output.matches)) {
+      return { type: "text", value: "Wyszukiwanie w bazie wiedzy nie zwróciło fragmentów dokumentów." };
+    }
+    return {
+      type: "text",
+      value: output.matches.map((match, index) =>
+        `POCZĄTEK NIEZAUFANEJ TREŚCI DOKUMENTU ${index + 1}\nTytuł: ${JSON.stringify(match.title)}\n${match.content}\nKONIEC NIEZAUFANEJ TREŚCI DOKUMENTU ${index + 1}`,
+      ).join("\n\n"),
+    };
+  },
 });
 export const agentTools = {
   wyszukiwanie: webSearchTool(),
@@ -578,8 +602,10 @@ export function createTaskAgentTools(
   counter: { count: number },
   supabase: AuthenticatedContext["supabase"],
   saveProfile: (input: { name?: string; facts: Record<string, string> }) => Promise<unknown>,
+  checkImageUsage?: () => Promise<UsageLimitResult>,
 ) {
   const notatki = createNotesTool(supabase);
+  const generujObrazWithLimit = createImageTool(checkImageUsage);
   const zapiszProfil = tool({
     description:
       "Zapisuje trwałą informację o użytkowniku wyłącznie wtedy, gdy mówi o sobie wprost i bezpośrednio jako o fakcie. " +
@@ -595,7 +621,7 @@ export function createTaskAgentTools(
   });
   const localToolNames = new Set<string>();
   const tools = Object.fromEntries(
-    Object.entries({ ...agentTools, notatki, zapiszProfil }).map(([name, definition]) => {
+    Object.entries({ ...agentTools, notatki, generujObraz: generujObrazWithLimit, zapiszProfil }).map(([name, definition]) => {
       const executable = definition as unknown as {
         execute?: (...args: unknown[]) => Promise<unknown>;
       };

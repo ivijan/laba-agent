@@ -1,14 +1,18 @@
 import { isModelConfigured } from "@/lib/model";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { MAX_IMAGE_PROMPT, createImage } from "@/lib/tools";
+import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
 
 export const maxDuration = 60;
 
 // Przycisk „Wygeneruj obraz”: opis obrazu -> gotowy obraz i nazwa modelu.
 export async function POST(req: Request) {
-  if (!(await getAuthenticatedUser())) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  const usage = await checkAndRecordUsage(user, "/api/image");
+  if (!usage.allowed) return usageLimitResponse(usage);
 
   const body = await req.json().catch(() => null);
   const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { runTravelTool } from "@/lib/tools";
+import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
 
 export const maxDuration = 60;
 
@@ -83,9 +84,12 @@ function offsetMinut(strefa: string, date: Date): number | null {
 
 export async function POST(request: Request) {
   // Sesję sprawdzamy przed pobieraniem danych i przed wywołaniem modelu.
-  if (!(await getAuthenticatedUser())) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  const usage = await checkAndRecordUsage(user, "/api/dashboard");
+  if (!usage.allowed) return usageLimitResponse(usage);
 
   const body: unknown = await request.json().catch(() => null);
   const parsed = requestSchema.safeParse(body);

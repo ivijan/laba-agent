@@ -71,7 +71,7 @@ export default function UploadForm() {
     if (!response.ok) {
       const data = await response.json().catch(() => null);
       setPhase("");
-      setError(`Etap: sprawdzanie dokumentu. ${data?.error ?? "Nie udało się rozpocząć importu."} Sprawdź połączenie z bazą i spróbuj ponownie.`);
+      setError(data?.error ?? "Nie udało się rozpocząć importu.");
       return;
     }
 

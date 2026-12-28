@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getAuthenticatedContext } from "@/lib/auth";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { searchKnowledgeForTriage } from "@/lib/tools";
+import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
 
 export const maxDuration = 60;
 
@@ -75,6 +76,8 @@ async function processEmail(email: string) {
 export async function POST(request: Request) {
   const context = await getAuthenticatedContext();
   if (!context) return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
+  const usage = await checkAndRecordUsage(context.user, "/api/email-triage");
+  if (!usage.allowed) return usageLimitResponse(usage);
   if (!isModelConfigured()) return Response.json({ error: "Usługa agenta jest chwilowo niedostępna." }, { status: 503 });
 
   const body: unknown = await request.json().catch(() => null);

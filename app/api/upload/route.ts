@@ -1,6 +1,9 @@
 import { embedMany } from "ai";
 import { embeddingModel } from "@/lib/model";
 import { getAuthenticatedContext } from "@/lib/auth";
+import { isAdministrator } from "@/lib/admin";
+import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { containsBlockedPrompt, INPUT_REJECTION_MESSAGE } from "@/lib/input-security";
 
 export const maxDuration = 60;
 
@@ -79,6 +82,7 @@ export async function GET() {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  if (!isAdministrator(context.user.email)) return Response.json({ error: "Brak dostępu." }, { status: 403 });
 
   try {
     const { supabase } = context;
@@ -120,6 +124,7 @@ export async function DELETE(request: Request) {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  if (!isAdministrator(context.user.email)) return Response.json({ error: "Brak dostępu." }, { status: 403 });
 
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" || typeof body?.id === "number" ? body.id : null;
@@ -151,6 +156,9 @@ export async function POST(request: Request) {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  const usage = await checkAndRecordUsage(context.user, "/api/upload");
+  if (!usage.allowed) return usageLimitResponse(usage);
+  if (!isAdministrator(context.user.email)) return Response.json({ error: "Brak dostępu." }, { status: 403 });
   const { supabase } = context;
 
   const body = await request.json().catch(() => null);
@@ -163,6 +171,9 @@ export async function POST(request: Request) {
   if (!content) return Response.json({ error: "Wpisz treść dokumentu." }, { status: 400 });
   if (content.length > MAX_CONTENT_LENGTH) {
     return Response.json({ error: "Treść może mieć najwyżej 20 000 znaków." }, { status: 400 });
+  }
+  if (containsBlockedPrompt(`${title}\n${content}`)) {
+    return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
   }
 
   let existingDocuments: DocumentRow[];

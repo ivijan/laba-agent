@@ -529,17 +529,6 @@ export default function Chat({
           </div>
         </div>
         <div className="header-actions">
-          <div>
-            <div className="user-identity">
-              {userAvatarUrl
-                ? <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />
-                : <span className="user-avatar-fallback" aria-label={`Avatar: ${userName}`}>
-                    {(userName.trim()[0] || userEmail.trim()[0] || "?").toLocaleUpperCase("pl-PL")}
-                  </span>}
-              <span className="user-name">{userName}</span>
-            </div>
-            {userEmail && <span className="user-email">{userEmail}</span>}
-          </div>
           <div className="header-action-items">
             <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
               Nowa rozmowa
@@ -548,15 +537,32 @@ export default function Chat({
             <button type="button" className="ghost" onClick={logout}>
               Wyloguj
             </button>
-            <br />
-            <Link href="/history" className="header-link">Historia</Link>
-            <Link href="/briefings" className="header-link">Briefingi</Link>
-            <Link href="/misje" className="header-link">Misje</Link>
-            <Link href="/email-triage" className="header-link">Triage</Link>
-            <Link href="/profile" className="header-link">Profil</Link>
-            {isAdministrator && <Link href="/upload" className="header-link">Baza wiedzy</Link>}
-            {isAdministrator && <Link href="/admin/security" className="header-link">Bezpieczeństwo</Link>}
-            <Link href="/dashboard" className="header-link">Podróż</Link>
+            <details className="chat-nav-menu">
+              <summary aria-label="Otwórz menu nawigacji">Menu <span className="chat-nav-chevron" aria-hidden="true" /></summary>
+              <nav className="chat-nav-dropdown" aria-label="Nawigacja">
+                <Link href="/history" className="header-link">Historia</Link>
+                <Link href="/briefings" className="header-link">Briefingi</Link>
+                <Link href="/misje" className="header-link">Misje</Link>
+                <Link href="/email-triage" className="header-link">Triage</Link>
+                <Link href="/profile" className="header-link">Profil</Link>
+                {isAdministrator && <Link href="/upload" className="header-link">Baza wiedzy</Link>}
+                {isAdministrator && <Link href="/admin/security" className="header-link">Bezpieczeństwo</Link>}
+                <Link href="/dashboard" className="header-link">Podróż</Link>
+              </nav>
+            </details>
+          </div>
+          <div className="user-info">
+            <div className="user-identity">
+              {userAvatarUrl
+                ? <img className="user-avatar" src={userAvatarUrl} alt="" referrerPolicy="no-referrer" />
+                : <span className="user-avatar-fallback" aria-label={`Avatar: ${userName}`}>
+                    {(userName.trim()[0] || userEmail.trim()[0] || "?").toLocaleUpperCase("pl-PL")}
+                  </span>}
+              <span className="user-copy">
+                <span className="user-name">{userName}</span>
+                {userEmail && <span className="user-email">{userEmail}</span>}
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -627,12 +633,18 @@ export default function Chat({
       </form>
 
       <div className="suggestions">
-        <span className="small">Pomysły na obraz:</span>
-        {imageSuggestions.map((suggestion) => (
-          <button key={suggestion} type="button" className="chip" onClick={() => setInput(suggestion)} disabled={busy}>
-            {suggestion}
-          </button>
-        ))}
+        <div className="suggestions-heading">
+          <div><span className="suggestions-kicker">SZYBKI START</span><strong>Pomysły na obraz</strong></div>
+          <span className="suggestions-hint">Wybierz propozycję, by użyć jej w opisie</span>
+        </div>
+        <div className="suggestion-grid" aria-label="Propozycje opisów obrazu">
+          {imageSuggestions.map((suggestion, index) => (
+            <button key={suggestion} type="button" className="suggestion-card" onClick={() => setInput(suggestion)} disabled={busy}>
+              <span className="suggestion-card-top"><span className="suggestion-card-number">0{index + 1}</span><span className="suggestion-card-arrow" aria-hidden="true">↗</span></span>
+              <span className="suggestion-card-copy">{suggestion}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {analysisError && <p className="error">{analysisError}</p>}

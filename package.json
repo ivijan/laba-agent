@@ -11,7 +11,8 @@
     "webhook:test": "node --env-file=.env.local scripts/webhook-test.mjs",
     "webhook:test:bad-secret": "node --env-file=.env.local scripts/webhook-test.mjs --bad-secret",
     "webhook:test:bad-data": "node --env-file=.env.local scripts/webhook-test.mjs --bad-data",
-    "usage-limit:test": "node scripts/usage-limit-test.mjs"
+    "usage-limit:test": "node scripts/usage-limit-test.mjs",
+    "daily-limit:test": "node scripts/daily-token-limit-test.mjs"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.170",

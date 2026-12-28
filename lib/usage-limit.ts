@@ -3,6 +3,7 @@ import { createUsageClient } from "@/lib/supabase/admin";
 import { recordSecurityEvent } from "@/lib/security-events";
 import { warsawDayBounds } from "@/lib/warsaw-day.mjs";
 import { getUsageWindow } from "@/lib/usage-window.mjs";
+import { evaluateDailyTokenWindow } from "@/lib/daily-token-window.mjs";
 
 type UsageUser = { id: string; email?: string | null };
 type UsageId = string | number;
@@ -17,6 +18,10 @@ function readLimit(variable: string, fallback: number) {
   const parsed = Number(configured);
   if (!Number.isSafeInteger(parsed) || parsed < 0) throw new Error(`Nieprawidłowa zmienna ${variable}.`);
   return parsed;
+}
+
+export function getDailyTokenLimit() {
+  return readLimit("DAILY_TOKEN_LIMIT", 10_000);
 }
 
 function formatReset(date: Date) {
@@ -35,7 +40,7 @@ function retryMinutes(oldestTimestamp?: string) {
 export async function checkAndRecordUsage(user: UsageUser, endpoint: string): Promise<UsageLimitResult> {
   try {
     const hourlyLimit = readLimit("RATE_LIMIT_PER_HOUR", 50);
-    const dailyTokenLimit = readLimit("DAILY_TOKEN_LIMIT", 10_000);
+    const dailyTokenLimit = getDailyTokenLimit();
     const now = Date.now();
     const cutoff = new Date(now - 60 * 60_000).toISOString();
     const day = warsawDayBounds(new Date(now));
@@ -52,12 +57,19 @@ export async function checkAndRecordUsage(user: UsageUser, endpoint: string): Pr
       return { allowed: false, status: 429, message: `Godzinny limit wywołań został wykorzystany. Spróbuj ponownie za około ${minutes} min.` };
     }
 
-    const { data: dailyRows, error: dailyError } = await supabase
-      .from("api_usage").select("input_tokens,output_tokens")
-      .eq("user_id", user.id).gte("created_at", day.start).lt("created_at", day.end);
-    if (dailyError) throw dailyError;
-    const usedTokens = (dailyRows ?? []).reduce((sum, row) => sum + (row.input_tokens ?? 0) + (row.output_tokens ?? 0), 0);
-    if (usedTokens >= dailyTokenLimit) {
+    const dailyRows: Array<{ created_at: string; input_tokens: number | null; output_tokens: number | null }> = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await supabase
+        .from("api_usage").select("created_at,input_tokens,output_tokens")
+        .eq("user_id", user.id).gte("created_at", day.start).lt("created_at", day.end)
+        .order("created_at", { ascending: true }).range(offset, offset + 999);
+      if (error) throw error;
+      const page = data ?? [];
+      dailyRows.push(...page);
+      if (page.length < 1000) break;
+    }
+    const dailyUsage = evaluateDailyTokenWindow(dailyRows, dailyTokenLimit, day.start, day.end);
+    if (!dailyUsage.allowed) {
       await recordSecurityEvent(user, "limit dzienny", "Przekroczono dzienny limit tokenów.", true);
       return {
         allowed: false,

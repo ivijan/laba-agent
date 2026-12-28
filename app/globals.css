@@ -1699,6 +1699,7 @@ button.chip:hover:not(:disabled) {
 .security-panel-heading .security-section-kicker { margin-bottom: 4px; font-size: .64rem; }
 .security-count { display: grid; min-width: 34px; height: 34px; padding: 0 8px; place-items: center; border: 1px solid var(--border); border-radius: 11px; color: var(--muted); font-size: .85rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 .security-count.has-alerts { border-color: color-mix(in srgb, var(--error) 35%, var(--border)); background: color-mix(in srgb, var(--error) 9%, var(--card)); color: var(--error); }
+.security-count.has-warnings { border-color: color-mix(in srgb, #ba810e 34%, var(--border)); background: color-mix(in srgb, #ba810e 8%, var(--card)); color: #966300; }
 .security-panel-unit { color: var(--muted); font-size: .65rem; font-weight: 750; letter-spacing: .08em; }
 
 .security-empty,
@@ -1749,6 +1750,30 @@ button.chip:hover:not(:disabled) {
 .security-denied .security-back-link { justify-content: center; }
 .security-loading { width: min(100%, 1160px); margin: auto; color: var(--muted); }
 
+.security-day-info {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--accent-soft) 62%, var(--card));
+}
+.security-day-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 11px; background: var(--card); color: var(--accent-dark); font-size: 1.15rem; }
+.security-day-info > span:nth-child(2),
+.security-day-countdown { display: grid; gap: 2px; }
+.security-day-info strong { font-size: .84rem; }
+.security-day-info small { color: var(--muted); font-size: .75rem; }
+.security-day-countdown { justify-items: end; padding-left: 18px; border-left: 1px solid var(--border); }
+.security-day-countdown strong { color: var(--accent-dark); font-variant-numeric: tabular-nums; }
+.security-alert-list li.is-warning { border-color: color-mix(in srgb, #ba810e 34%, var(--border)); background: color-mix(in srgb, #ba810e 4%, var(--card)); }
+.security-alert-mark.is-warning { background: color-mix(in srgb, #ba810e 13%, var(--card)); color: #966300; font-size: .66rem; }
+.security-alert-status.is-warning { color: #966300; }
+:root[data-theme="dark"] .security-alert-mark.is-warning,
+:root[data-theme="dark"] .security-alert-status.is-warning,
+:root[data-theme="dark"] .security-count.has-warnings { color: #f3cb68; }
+
 @media (max-width: 760px) {
   .app.security-shell { padding: 24px 16px; }
   .security-overview-grid { grid-template-columns: 1fr; }
@@ -1773,6 +1798,11 @@ button.chip:hover:not(:disabled) {
   .security-alert-status { display: none; }
   .security-table { min-width: 650px; }
   .security-footer { flex-wrap: wrap; font-size: .68rem; text-align: center; }
+  .security-day-info { grid-template-columns: auto minmax(0, 1fr); gap: 8px 11px; padding: 13px; }
+  .security-day-icon { grid-row: 1 / span 2; }
+  .security-day-info > span:nth-child(2) { align-self: end; }
+  .security-day-info small { font-size: .69rem; }
+  .security-day-countdown { grid-column: 2; justify-items: start; padding: 8px 0 0; border-top: 1px solid var(--border); border-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

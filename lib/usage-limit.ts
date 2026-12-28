@@ -1,5 +1,6 @@
 import "server-only";
 import { createUsageClient } from "@/lib/supabase/admin";
+import { getUsageWindow } from "@/lib/usage-window.mjs";
 
 type UsageUser = { id: string; email?: string | null };
 
@@ -25,7 +26,8 @@ function retryMinutes(oldestTimestamp?: string) {
 export async function checkAndRecordUsage(user: UsageUser, endpoint: string): Promise<UsageLimitResult> {
   try {
     const limit = configuredLimit();
-    const cutoff = new Date(Date.now() - 60 * 60_000).toISOString();
+    const now = Date.now();
+    const cutoff = new Date(now - 60 * 60_000).toISOString();
     const supabase = createUsageClient();
     const { data, error } = await supabase
       .from("api_usage")
@@ -36,9 +38,9 @@ export async function checkAndRecordUsage(user: UsageUser, endpoint: string): Pr
       .limit(Math.max(1, limit + 1));
 
     if (error) throw error;
-    const recentRows = data ?? [];
-    if (recentRows.length >= limit) {
-      const minutes = retryMinutes(recentRows[0]?.created_at);
+    const window = getUsageWindow(data ?? [], limit, now);
+    if (!window.allowed) {
+      const minutes = retryMinutes(window.oldestTimestamp);
       return {
         allowed: false,
         status: 429,

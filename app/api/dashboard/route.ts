@@ -3,7 +3,7 @@ import { z } from "zod";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { runTravelTool } from "@/lib/tools";
-import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { checkAndRecordUsage, recordModelUsage, usageLimitResponse } from "@/lib/usage-limit";
 
 export const maxDuration = 60;
 
@@ -102,16 +102,16 @@ export async function POST(request: Request) {
 
   const { miasto, data, miasto2 } = parsed.data;
   const cities = await Promise.all([
-    getDashboardCity(miasto, data, Boolean(miasto2)),
-    ...(miasto2 ? [getDashboardCity(miasto2, data, true)] : []),
+    getDashboardCity(miasto, data, Boolean(miasto2), user, usage.usageId),
+    ...(miasto2 ? [getDashboardCity(miasto2, data, true, user, usage.usageId)] : []),
   ]);
   if (!miasto2) return Response.json(cities[0]);
 
-  const podsumowanie = await podsumujPorownanie(cities[0], cities[1]);
+  const podsumowanie = await podsumujPorownanie(cities[0], cities[1], user, usage.usageId);
   return Response.json({ porownanie: true, data, miasta: cities, podsumowanie });
 }
 
-async function getDashboardCity(miasto: string, data: string, skipSummary = false) {
+async function getDashboardCity(miasto: string, data: string, skipSummary = false, user?: { id: string; email?: string | null }, usageId?: string | number) {
   const rok = Number(data.slice(0, 4));
   const pogoda = await runTravelTool<WeatherResult>("pogoda", { miasto, dzien: data })
     .catch((): WeatherResult => ({ error: "Źródło nie odpowiada (Open-Meteo). Nie udało się sprawdzić prognozy." }));
@@ -212,6 +212,7 @@ async function getDashboardCity(miasto: string, data: string, skipSummary = fals
         prompt: JSON.stringify(podsumowanieDanych),
         timeout: { totalMs: 15_000 },
       });
+      if (user && usageId !== undefined) await recordModelUsage(user, usageId, result.steps.at(-1)?.response.modelId, result.usage.inputTokens, result.usage.outputTokens);
       if (result.text.trim()) {
         podsumowanie = result.text.trim();
         if (brakujaceZrodla.length > 0 && !brakujaceZrodla.every((card) => podsumowanie.includes(card.zrodlo))) {
@@ -229,7 +230,7 @@ async function getDashboardCity(miasto: string, data: string, skipSummary = fals
 
 type CityDashboard = Awaited<ReturnType<typeof getDashboardCity>>;
 
-async function podsumujPorownanie(a: CityDashboard, b: CityDashboard): Promise<string> {
+async function podsumujPorownanie(a: CityDashboard, b: CityDashboard, user: { id: string; email?: string | null }, usageId: string | number): Promise<string> {
   const liczbaKart = (city: CityDashboard) => city.cards.filter((card) => card.status === "OK").length;
   const polecane = liczbaKart(a) >= liczbaKart(b) ? a : b;
   const drugie = polecane === a ? b : a;
@@ -243,6 +244,7 @@ async function podsumujPorownanie(a: CityDashboard, b: CityDashboard): Promise<s
       prompt: JSON.stringify({ data: a.data, miasta: [a, b].map(({ miasto, cards }) => ({ miasto, karty: cards })) }),
       timeout: { totalMs: 15_000 },
     });
+    await recordModelUsage(user, usageId, result.steps.at(-1)?.response.modelId, result.usage.inputTokens, result.usage.outputTokens);
     const text = result.text.trim();
     return text && (text.includes(a.miasto) || text.includes(b.miasto)) ? text : fallback;
   } catch {

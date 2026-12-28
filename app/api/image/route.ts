@@ -1,7 +1,7 @@
 import { isModelConfigured } from "@/lib/model";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { MAX_IMAGE_PROMPT, createImage } from "@/lib/tools";
-import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { checkAndRecordUsage, recordModelUsage, usageLimitResponse } from "@/lib/usage-limit";
 
 export const maxDuration = 60;
 
@@ -31,6 +31,7 @@ export async function POST(req: Request) {
   }
 
   const result = await createImage(prompt);
+  await recordModelUsage(user, usage.usageId, result.model, result.inputTokens, result.outputTokens);
   if (result.error) {
     return Response.json({ error: result.error }, { status: 502 });
   }

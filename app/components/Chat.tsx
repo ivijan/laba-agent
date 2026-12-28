@@ -555,6 +555,7 @@ export default function Chat({
             <Link href="/email-triage" className="header-link">Triage</Link>
             <Link href="/profile" className="header-link">Profil</Link>
             {isAdministrator && <Link href="/upload" className="header-link">Baza wiedzy</Link>}
+            {isAdministrator && <Link href="/admin/security" className="header-link">Bezpieczeństwo</Link>}
             <Link href="/dashboard" className="header-link">Podróż</Link>
           </div>
         </div>

@@ -1,10 +1,11 @@
 import { embed, generateImage, tool } from "ai";
 import { z } from "zod";
-import { IMAGE_MODEL_ID, MODEL_ID, embeddingModel, imageModel, webSearchTool } from "@/lib/model";
+import { EMBEDDING_MODEL_ID, IMAGE_MODEL_ID, MODEL_ID, embeddingModel, imageModel, webSearchTool } from "@/lib/model";
 import { getAuthenticatedContext } from "@/lib/auth";
 import type { AuthenticatedContext } from "@/lib/auth";
-import type { UsageLimitResult } from "@/lib/usage-limit";
+import { checkAndRecordUsage, recordModelUsage, type UsageLimitResult } from "@/lib/usage-limit";
 import { containsRestrictedOutput } from "@/lib/response-security";
+import { recordSecurityEvent } from "@/lib/security-events";
 
 // Narzędzia agenta. Opisy podpowiadają modelowi, kiedy warto ich użyć.
 export const MAX_STEPS = 6;
@@ -33,6 +34,8 @@ const TOOL_NAMES = [
 export type ImageResult = {
   image?: string;
   model?: string;
+  inputTokens?: number;
+  outputTokens?: number;
   error?: string;
   pobrano?: string;
 };
@@ -92,6 +95,8 @@ export async function createImage(prompt: string): Promise<ImageResult> {
     return {
       image: `data:${result.image.mediaType};base64,${result.image.base64}`,
       model: result.calls[0]?.response.modelId,
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
       pobrano: pobrano(),
     };
   } catch {
@@ -477,7 +482,11 @@ function createNotesTool(supabase: AuthenticatedContext["supabase"]) {
     }
     const trescNotatki = tresc?.trim();
     if (!trescNotatki) return { error: "Podaj treść notatki do zapisania.", pobrano: pobranoO };
-    if (containsRestrictedOutput(trescNotatki)) return { error: "Nie mogę zapisać tej notatki.", pobrano: pobranoO };
+    if (containsRestrictedOutput(trescNotatki)) {
+      const { data: { user } } = await supabase.auth.getUser();
+      await recordSecurityEvent(user ? { id: user.id, email: user.email } : null, "zatrzymana odpowiedź", "Treść notatki zatrzymana przez filtr wyjścia.");
+      return { error: "Nie mogę zapisać tej notatki.", pobrano: pobranoO };
+    }
     const { error } = await supabase.from("notes").insert({ content: trescNotatki });
     if (error) throw error;
     return { zapisano: trescNotatki, pobrano: pobranoO };
@@ -485,7 +494,7 @@ function createNotesTool(supabase: AuthenticatedContext["supabase"]) {
   });
 }
 
-function createImageTool(checkUsage?: () => Promise<UsageLimitResult>) {
+function createImageTool(checkUsage?: () => Promise<{ user: { id: string; email?: string | null }; limit: UsageLimitResult }>) {
   return tool({
   description:
     "Generuje obraz na podstawie opisu. Użyj, gdy użytkownik prosi o grafikę, plakat, logo, ilustrację lub zdjęcie. " +
@@ -495,8 +504,11 @@ function createImageTool(checkUsage?: () => Promise<UsageLimitResult>) {
   }),
   execute: async ({ opis }) => {
     if (checkUsage) {
-      const usage = await checkUsage();
-      if (!usage.allowed) return { error: usage.message };
+      const reservation = await checkUsage();
+      if (!reservation.limit.allowed) return { error: reservation.limit.message };
+      const result = await createImage(opis);
+      await recordModelUsage(reservation.user, reservation.limit.usageId, result.model, result.inputTokens, result.outputTokens);
+      return result;
     }
     return createImage(opis);
   },
@@ -533,7 +545,11 @@ const diagnostyka = tool({
 export async function searchKnowledgeForTriage(question: string) {
   const context = await getAuthenticatedContext();
   if (!context) return { error: "Wymagane zalogowanie." as const };
-  const { embedding } = await embed({ model: embeddingModel(), value: question, abortSignal: AbortSignal.timeout(9_000) });
+  const reservation = await checkAndRecordUsage(context.user, "/api/knowledge-search/embedding");
+  if (!reservation.allowed) return { error: reservation.message };
+  const result = await embed({ model: embeddingModel(), value: question, abortSignal: AbortSignal.timeout(9_000) });
+  await recordModelUsage(context.user, reservation.usageId, EMBEDDING_MODEL_ID, result.usage.tokens, 0);
+  const { embedding } = result;
   const { data: matches, error: matchError } = await context.supabase.rpc("match_chunks", { query_embedding: embedding, match_count: 3 });
   if (matchError) return { error: "Nie udało się przeszukać bazy wiedzy." as const };
   const rows = ((matches ?? []) as Array<{ document_id: string | number; content: string; similarity: number }>)
@@ -602,7 +618,7 @@ export function createTaskAgentTools(
   counter: { count: number },
   supabase: AuthenticatedContext["supabase"],
   saveProfile: (input: { name?: string; facts: Record<string, string> }) => Promise<unknown>,
-  checkImageUsage?: () => Promise<UsageLimitResult>,
+  checkImageUsage?: () => Promise<{ user: { id: string; email?: string | null }; limit: UsageLimitResult }>,
 ) {
   const notatki = createNotesTool(supabase);
   const generujObrazWithLimit = createImageTool(checkImageUsage);

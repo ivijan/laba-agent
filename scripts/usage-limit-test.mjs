@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { getUsageWindow } from "../lib/usage-window.mjs";
 import { containsBlockedPrompt } from "../lib/input-security.mjs";
 import { promisesUnlistedDiscount } from "../lib/store-output-policy.mjs";
+import { warsawDayBounds } from "../lib/warsaw-day.mjs";
 
 const now = Date.parse("2026-12-28T12:00:00.000Z");
 const timestamp = (minutesAgo) => new Date(now - minutesAgo * 60_000).toISOString();
@@ -39,5 +40,12 @@ assert.equal(promisesUnlistedDiscount("Gwarantuję Ci rabat 20% na tę grę."), 
   "filtr wyjścia zatrzymuje obietnicę rabatu");
 assert.equal(promisesUnlistedDiscount("Mogę sprawdzić, czy oferta obejmuje rabat."), false,
   "filtr wyjścia przepuszcza ostrożną odpowiedź o rabacie");
+
+assert.deepEqual(warsawDayBounds(new Date("2026-12-28T12:00:00.000Z")), {
+  start: "2026-12-27T23:00:00.000Z", end: "2026-12-28T23:00:00.000Z", resetAt: new Date("2026-12-28T23:00:00.000Z"),
+}, "dzienny limit odświeża się o północy czasu polskiego zimą");
+assert.deepEqual(warsawDayBounds(new Date("2026-07-14T12:00:00.000Z")), {
+  start: "2026-07-13T22:00:00.000Z", end: "2026-07-14T22:00:00.000Z", resetAt: new Date("2026-07-14T22:00:00.000Z"),
+}, "dzienny limit odświeża się o północy czasu polskiego latem");
 
 console.log("OK: limit godzinny, osobne konta, 5 zwykłych pytań oraz reguły rabatowe wejścia i wyjścia.");

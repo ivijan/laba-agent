@@ -1,8 +1,9 @@
 import { embedMany } from "ai";
-import { embeddingModel } from "@/lib/model";
+import { EMBEDDING_MODEL_ID, embeddingModel } from "@/lib/model";
 import { getAuthenticatedContext } from "@/lib/auth";
 import { isAdministrator } from "@/lib/admin";
-import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { checkAndRecordUsage, recordModelUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { recordSecurityEvent } from "@/lib/security-events";
 import { containsBlockedPrompt, INPUT_REJECTION_MESSAGE } from "@/lib/input-security";
 
 export const maxDuration = 60;
@@ -82,7 +83,10 @@ export async function GET() {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
-  if (!isAdministrator(context.user.email)) return Response.json({ error: "Brak dostępu." }, { status: 403 });
+  if (!isAdministrator(context.user.email)) {
+    await recordSecurityEvent(context.user, "brak dostępu", "Nieuprawniona próba użycia endpointu bazy wiedzy.");
+    return Response.json({ error: "Brak dostępu." }, { status: 403 });
+  }
 
   try {
     const { supabase } = context;
@@ -124,7 +128,10 @@ export async function DELETE(request: Request) {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
-  if (!isAdministrator(context.user.email)) return Response.json({ error: "Brak dostępu." }, { status: 403 });
+  if (!isAdministrator(context.user.email)) {
+    await recordSecurityEvent(context.user, "brak dostępu", "Nieuprawniona próba użycia endpointu bazy wiedzy.");
+    return Response.json({ error: "Brak dostępu." }, { status: 403 });
+  }
 
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" || typeof body?.id === "number" ? body.id : null;
@@ -156,9 +163,12 @@ export async function POST(request: Request) {
   if (!context) {
     return Response.json({ error: "Wymagane zalogowanie." }, { status: 401 });
   }
+  if (!isAdministrator(context.user.email)) {
+    await recordSecurityEvent(context.user, "brak dostępu", "Nieuprawniona próba użycia endpointu bazy wiedzy.");
+    return Response.json({ error: "Brak dostępu." }, { status: 403 });
+  }
   const usage = await checkAndRecordUsage(context.user, "/api/upload");
   if (!usage.allowed) return usageLimitResponse(usage);
-  if (!isAdministrator(context.user.email)) return Response.json({ error: "Brak dostępu." }, { status: 403 });
   const { supabase } = context;
 
   const body = await request.json().catch(() => null);
@@ -173,6 +183,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Treść może mieć najwyżej 20 000 znaków." }, { status: 400 });
   }
   if (containsBlockedPrompt(`${title}\n${content}`)) {
+    await recordSecurityEvent(context.user, "odrzucony dokument", "Dokument zatrzymany przez filtr wejścia.");
     return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
   }
 
@@ -218,7 +229,9 @@ export async function POST(request: Request) {
       let embeddings: number[][];
       try {
         embeddingRequestFailed = true;
-        ({ embeddings } = await embedMany({ model: embeddingModel(), values: texts }));
+        const generated = await embedMany({ model: embeddingModel(), values: texts });
+        embeddings = generated.embeddings;
+        await recordModelUsage(context.user, usage.usageId, EMBEDDING_MODEL_ID, generated.usage.tokens, 0);
       } catch (error) {
         console.error("Tworzenie embeddingów nie powiodło się.", error);
         throw new Error("Nie udało się utworzyć embeddingów.");

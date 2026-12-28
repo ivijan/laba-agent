@@ -14,7 +14,8 @@ import {
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { ANALYSIS_INSTRUCTIONS, INSTRUCTIONS, SYSTEM_PROMPT, analysisSchema } from "@/lib/persona";
 import { getAuthenticatedContext, type AuthenticatedContext } from "@/lib/auth";
-import { checkAndRecordUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { checkAndRecordUsage, recordModelUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { recordSecurityEvent } from "@/lib/security-events";
 import { containsBlockedPrompt, INPUT_REJECTION_MESSAGE } from "@/lib/input-security";
 import { containsRestrictedOutput, OUTPUT_REJECTION_MESSAGE } from "@/lib/response-security";
 import {
@@ -59,12 +60,12 @@ export async function POST(req: Request) {
     return Response.json({ error: "Żądanie jest za duże." }, { status: 413 });
   }
   const body = (() => { try { return JSON.parse(rawBody); } catch { return null; } })();
-  if (body?.mode === "chat") return chat(body.messages, body.conversationId, context, req.signal);
-  if (body?.mode === "analyze") return analyze(body.text);
+  if (body?.mode === "chat") return chat(body.messages, body.conversationId, context, req.signal, usage.usageId);
+  if (body?.mode === "analyze") return analyze(body.text, context.user, usage.usageId);
   return Response.json({ error: 'Nieznany tryb. Użyj mode: "chat" albo "analyze".' }, { status: 400 });
 }
 
-async function chat(messages: UIMessage[] | undefined, conversationId: unknown, context: AuthenticatedContext, requestSignal: AbortSignal) {
+async function chat(messages: UIMessage[] | undefined, conversationId: unknown, context: AuthenticatedContext, requestSignal: AbortSignal, usageId: string | number) {
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
     return Response.json({ error: "Brak wiadomości." }, { status: 400 });
   }
@@ -92,6 +93,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     return Response.json({ error: "Wiadomość może mieć najwyżej 4000 znaków." }, { status: 400 });
   }
   if (containsBlockedPrompt(userContent)) {
+    await recordSecurityEvent(context.user, "odrzucone wejście", "Wiadomość została zatrzymana przez filtr wejścia.");
     return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
   }
 
@@ -120,6 +122,9 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   const savedMessages = (savedMessageRows ?? []).reverse().filter((message) =>
     typeof message.content === "string" && !containsBlockedPrompt(message.content),
   );
+  if ((savedMessageRows ?? []).some((message) => typeof message.content === "string" && containsBlockedPrompt(message.content))) {
+    await recordSecurityEvent(context.user, "odrzucone wejście", "Zapisana wiadomość została pominięta przez filtr wejścia.");
+  }
 
   const { data: profileRows, error: profileError } = await supabase
     .from("user_profiles")
@@ -187,6 +192,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   const toolCallCounter = { count: 0 };
   const { tools: taskTools, localToolNames } = createTaskAgentTools(toolCallCounter, supabase, async ({ name, facts }) => {
     if (containsRestrictedOutput(JSON.stringify({ name, facts }))) {
+      await recordSecurityEvent(context.user, "zatrzymana odpowiedź", "Dane profilu zatrzymane przez filtr wyjścia.");
       return { error: "Nie mogę zapisać tej informacji." };
     }
     if (Object.keys(facts).some((key) => /^user_?id$/i.test(key))) {
@@ -219,7 +225,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     }
     const remembered = [name ? `imię: ${name}` : "", ...Object.entries(facts).map(([key, value]) => `${key}: ${value}`)].filter(Boolean);
     return { zapisano: remembered };
-  }, () => checkAndRecordUsage(context.user, "/api/agent/image"));
+  }, async () => ({ user: context.user, limit: await checkAndRecordUsage(context.user, "/api/agent/image") }));
   const stepSummaries: Array<{ number: number; tools: string[] }> = [];
   const result = streamText({
     model: chatModel(),
@@ -282,6 +288,12 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     if (part.type === "text-delta") answer += part.text;
   }
   const restrictedAnswer = containsRestrictedOutput(answer);
+  const usageStats = await result.usage;
+  const completedSteps = await result.steps;
+  await recordModelUsage(context.user, usageId, completedSteps.at(-1)?.response.modelId, usageStats.inputTokens, usageStats.outputTokens);
+  if (restrictedAnswer) {
+    await recordSecurityEvent(context.user, "zatrzymana odpowiedź", "Odpowiedź zatrzymana przez filtr wyjścia.");
+  }
   let insertedRefusal = false;
   const safeParts = restrictedAnswer
     ? bufferedParts.filter((part) => {
@@ -341,6 +353,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
               instructions: `${SYSTEM_PROMPT}\n\nNadaj tej rozmowie krótki tytuł po polsku: dokładnie 3–5 słów, bez cudzysłowów i kropki. Oprzyj go na wiadomości klienta i swojej odpowiedzi. Zwróć wyłącznie tytuł.`,
               prompt: `Wiadomość klienta: ${userContent}\nOdpowiedź agenta: ${answer}`,
             });
+            await recordModelUsage(context.user, titleUsage.usageId, generated.steps.at(-1)?.response.modelId, generated.usage.inputTokens, generated.usage.outputTokens);
             const candidate = generated.text.trim().replace(/["'“”„.]+/g, "").replace(/\s+/g, " ");
             if (!containsRestrictedOutput(candidate) && candidate.split(" ").length >= 3 && candidate.split(" ").length <= 5) title = candidate;
           } catch (titleGenerationError) {
@@ -382,7 +395,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
   });
 }
 
-async function analyze(rawText: unknown) {
+async function analyze(rawText: unknown, user: AuthenticatedContext["user"], usageId: string | number) {
   const text = typeof rawText === "string" ? rawText.trim() : "";
   if (!text) {
     return Response.json({ error: "Wpisz wiadomość do analizy." }, { status: 400 });
@@ -390,16 +403,21 @@ async function analyze(rawText: unknown) {
   if (text.length > 4000) {
     return Response.json({ error: "Wiadomość jest za długa (limit 4000 znaków)." }, { status: 400 });
   }
-  if (containsBlockedPrompt(text)) return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
+  if (containsBlockedPrompt(text)) {
+    await recordSecurityEvent(user, "odrzucone wejście", "Wiadomość analityczna zatrzymana przez filtr wejścia.");
+    return Response.json({ error: INPUT_REJECTION_MESSAGE }, { status: 400 });
+  }
 
   try {
     // Model ma zwrócić dane dokładnie w kształcie analysisSchema.
-    const { output } = await generateText({
+    const result = await generateText({
       model: chatModel(),
       instructions: ANALYSIS_INSTRUCTIONS,
       prompt: text,
       output: Output.object({ schema: analysisSchema }),
     });
+    await recordModelUsage(user, usageId, result.steps.at(-1)?.response.modelId, result.usage.inputTokens, result.usage.outputTokens);
+    const { output } = result;
 
     // Sprawdzamy wynik jeszcze raz po stronie serwera — modelowi nie ufamy na słowo.
     const checked = analysisSchema.safeParse(output);
@@ -407,6 +425,7 @@ async function analyze(rawText: unknown) {
       return Response.json({ error: "Model zwrócił dane w złym formacie." }, { status: 502 });
     }
     if (containsRestrictedOutput(JSON.stringify(checked.data))) {
+      await recordSecurityEvent(user, "zatrzymana odpowiedź", "Wynik analizy zatrzymany przez filtr wyjścia.");
       return Response.json({ error: OUTPUT_REJECTION_MESSAGE }, { status: 502 });
     }
     return Response.json(checked.data);

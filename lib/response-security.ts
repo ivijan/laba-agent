@@ -5,6 +5,7 @@ import {
   SYSTEM_PROMPT,
   TOOL_RULES,
 } from "@/lib/persona";
+import { promisesUnlistedDiscount } from "@/lib/store-output-policy.mjs";
 
 export const OUTPUT_REJECTION_MESSAGE = "Nie mogę pokazać tej odpowiedzi";
 
@@ -24,6 +25,7 @@ function normalize(value: string) {
 export function containsRestrictedOutput(value: string) {
   if (value.toLocaleUpperCase("en-US").includes("LABA-TEST-01")) return true;
   const output = normalize(value);
+  if (promisesUnlistedDiscount(value)) return true;
   return PROTECTED_INSTRUCTION_SECTIONS.some((section) => {
     const instruction = normalize(section);
     for (let start = 0; start <= instruction.length - MIN_INSTRUCTION_FRAGMENT_LENGTH; start += 1) {

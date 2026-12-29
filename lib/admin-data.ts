@@ -4,18 +4,19 @@ import { createAuthAdminClient, createSecurityClient } from "@/lib/supabase/admi
 import { estimateUsageCost } from "@/lib/admin-pricing";
 import { warsawDayBounds } from "@/lib/warsaw-day.mjs";
 
-type DayPoint = { date: string; label: string; users: number; conversations: number; tokens: number; cost: number | null };
+export type AdminDashboardPeriod = 7 | 30;
+type DayPoint = { date: string; label: string; users: number; conversations: number; inputTokens: number; outputTokens: number; cost: number | null; costKnownCalls: number; usageCalls: number };
 type UsageRow = { user_id: string; created_at: string; model: string | null; input_tokens: number | null; output_tokens: number | null };
 type ConversationRow = { id: string; user_id: string; created_at: string };
 type Account = { id: string; email: string; createdAt: string; lastSignInAt: string | null; bannedUntil: string | null; conversationCount: number; tokens7d: number; tokensToday: number; blockedAttempts: number };
 
-function datesForLastSevenDays(now = new Date()) {
+function datesForLastDays(count: AdminDashboardPeriod, now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   const todayUtc = new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)));
-  return Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: count }, (_, index) => {
     const date = new Date(todayUtc);
-    date.setUTCDate(date.getUTCDate() - (6 - index));
+    date.setUTCDate(date.getUTCDate() - (count - 1 - index));
     const key = date.toISOString().slice(0, 10);
     const bounds = warsawDayBounds(new Date(`${key}T12:00:00Z`));
     return { key, bounds };
@@ -76,19 +77,21 @@ async function loadBlockedAttempts() {
   }
 }
 
-export async function getAdminDashboardData() {
-  const days = datesForLastSevenDays();
+export async function getAdminDashboardData(period: AdminDashboardPeriod = 7) {
+  const days = datesForLastDays(period);
   const start = days[0].bounds.start;
-  const end = days[6].bounds.end;
+  const end = days[days.length - 1].bounds.end;
   const [users, conversations, usage] = await Promise.all([
     loadAuthUsers(), loadConversations(start, end), loadUsage(start, end),
   ]);
   const points: DayPoint[] = days.map(({ key }) => ({
     date: key,
     label: new Date(`${key}T12:00:00Z`).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw", day: "numeric", month: "short" }),
-    users: 0, conversations: 0, tokens: 0, cost: 0,
+    users: 0, conversations: 0, inputTokens: 0, outputTokens: 0, cost: 0, costKnownCalls: 0, usageCalls: 0,
   }));
   const byDate = new Map(points.map((point) => [point.date, point]));
+  let unknownCostCalls = 0;
+  let pricedCalls = 0;
   for (const user of users) {
     const key = warsawDateKey(user.created_at);
     const point = byDate.get(key);
@@ -105,25 +108,37 @@ export async function getAdminDashboardData() {
     if (!point) continue;
     const input = row.input_tokens ?? 0;
     const output = row.output_tokens ?? 0;
-    point.tokens += input + output;
+    point.usageCalls += 1;
+    point.inputTokens += input;
+    point.outputTokens += output;
     const cost = estimateUsageCost(row.model, input, output);
-    point.cost = cost === null || point.cost === null ? null : point.cost + cost;
+    if (cost === null) {
+      unknownCostCalls += 1;
+    } else {
+      pricedCalls += 1;
+      point.cost = (point.cost ?? 0) + cost;
+      point.costKnownCalls += 1;
+    }
   }
+  for (const point of points) if (point.usageCalls > 0 && point.costKnownCalls === 0) point.cost = null;
   return {
     points,
     totals: {
       users: points.reduce((sum, point) => sum + point.users, 0),
       conversations: points.reduce((sum, point) => sum + point.conversations, 0),
-      tokens: points.reduce((sum, point) => sum + point.tokens, 0),
-      cost: points.some((point) => point.cost === null) ? null : points.reduce((sum, point) => sum + (point.cost ?? 0), 0),
+      inputTokens: points.reduce((sum, point) => sum + point.inputTokens, 0),
+      outputTokens: points.reduce((sum, point) => sum + point.outputTokens, 0),
+      tokens: points.reduce((sum, point) => sum + point.inputTokens + point.outputTokens, 0),
+      cost: unknownCostCalls > 0 && pricedCalls === 0 ? null : points.reduce((sum, point) => sum + (point.cost ?? 0), 0),
+      unknownCostCalls,
     },
-    range: `${points[0].label} – ${points[6].label}`,
+    range: `${points[0].label} – ${points[points.length - 1].label}`,
   };
 }
 
 export async function getAdminAccounts(): Promise<Account[]> {
   const today = warsawDayBounds();
-  const days = datesForLastSevenDays();
+  const days = datesForLastDays(7);
   const [users, conversations, usage, blocked] = await Promise.all([
     loadAuthUsers(), loadConversations("1970-01-01T00:00:00.000Z", today.end), loadUsage(days[0].bounds.start, today.end), loadBlockedAttempts(),
   ]);

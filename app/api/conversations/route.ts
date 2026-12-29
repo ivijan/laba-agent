@@ -13,6 +13,7 @@ export async function GET(request: Request) {
       const { data: conversations, error } = await supabase
         .from("conversations")
         .select("id, title, created_at")
+        .eq("user_id", context.user.id)
         .order("created_at", { ascending: false });
       if (error) throw error;
       const rows = conversations ?? [];
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
       .from("conversations")
       .select("id, title")
       .eq("id", conversationId)
+      .eq("user_id", context.user.id)
       .maybeSingle();
 
     if (error) throw error;
@@ -75,7 +77,7 @@ export async function POST() {
     const { supabase } = context;
     const { data, error } = await supabase
       .from("conversations")
-      .insert({ title: "Nowa rozmowa" })
+      .insert({ title: "Nowa rozmowa", user_id: context.user.id })
       .select("id, title")
       .single();
 
@@ -100,9 +102,18 @@ export async function DELETE(request: Request) {
 
   try {
     const { supabase } = context;
+    const { data: ownedConversation, error: ownershipError } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("id", id)
+      .eq("user_id", context.user.id)
+      .maybeSingle();
+    if (ownershipError) throw ownershipError;
+    if (!ownedConversation) return Response.json({ error: "Nie znaleziono rozmowy." }, { status: 404 });
+
     const { error: messageError } = await supabase.from("messages").delete().eq("conversation_id", id);
     if (messageError) throw messageError;
-    const { data, error } = await supabase.from("conversations").delete().eq("id", id).select("id");
+    const { data, error } = await supabase.from("conversations").delete().eq("id", id).eq("user_id", context.user.id).select("id");
     if (error) throw error;
     if (!data?.length) return Response.json({ error: "Nie znaleziono rozmowy." }, { status: 404 });
     return Response.json({ deleted: true });

@@ -102,6 +102,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
     .from("conversations")
     .select("id, title")
     .eq("id", conversationKey)
+    .eq("user_id", context.user.id)
     .maybeSingle();
   if (conversationError) {
     console.error("Nie udało się sprawdzić rozmowy:", conversationError);
@@ -363,6 +364,7 @@ async function chat(messages: UIMessage[] | undefined, conversationId: unknown, 
             .from("conversations")
             .update({ title })
             .eq("id", conversationKey)
+            .eq("user_id", context.user.id)
             .eq("title", "Nowa rozmowa");
           if (titleError) console.error("Nie udało się ustawić tytułu rozmowy:", titleError);
         }

@@ -23,7 +23,7 @@ export function embeddingModel() {
 }
 
 // Model do generowania obrazów (Nano Banana 2).
-export const IMAGE_MODEL_ID = "google/gemini-3.1-flash-image-preview";
+export const IMAGE_MODEL_ID = "google/gemini-3.1-flash-image";
 
 export function chatModel() {
   return openrouter.chat(MODEL_ID);

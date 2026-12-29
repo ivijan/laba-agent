@@ -23,9 +23,10 @@ export async function proxy(request: NextRequest) {
   const claims = data?.claims;
   const isLoginPage = request.nextUrl.pathname === "/login";
   const isPublicHome = request.nextUrl.pathname === "/";
+  const isPublicReel = request.nextUrl.pathname === "/rolka";
   const isAuthFlow = request.nextUrl.pathname === "/auth/google" || request.nextUrl.pathname === "/auth/callback";
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
-  if (!claims && !isLoginPage && !isPublicHome && !isAuthFlow) {
+  if (!claims && !isLoginPage && !isPublicHome && !isPublicReel && !isAuthFlow) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ThemeToggle } from "@/app/components/ThemeProvider";
+import { LinkifiedText } from "@/app/components/LinkifiedText";
 
 type DashboardCard = {
   id: string;
   nazwa: string;
   status: "OK" | "Ładuję…" | "Brak danych";
   wartosc?: string;
+  budget?: { amount: number; currency: string; pln: number; rate: number; rateDate?: string };
   zrodlo: string;
   pobrano?: string;
   link?: string;
@@ -55,6 +57,7 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
   const [miasto2, setMiasto2] = useState("Fort Lauderdale, Florida");
   const [porownaj, setPorownaj] = useState(false);
   const [data, setData] = useState(dzisiajWPolsce);
+  const [budgetAmount, setBudgetAmount] = useState("");
   const [wynik, setWynik] = useState<DashboardResult | null>(null);
   const [blad, setBlad] = useState("");
   const [bladPodsumowania, setBladPodsumowania] = useState("");
@@ -69,7 +72,7 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
     const response = await fetch("/api/dashboard", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ miasto, ...(porownaj ? { miasto2 } : {}), data }),
+      body: JSON.stringify({ miasto, ...(porownaj ? { miasto2 } : {}), data, ...(budgetAmount.trim() ? { budgetAmount: Number(budgetAmount) } : {}) }),
     }).catch(() => null);
     const body = await response?.json().catch(() => null);
     setLadowanie(false);
@@ -95,14 +98,27 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
           <span className={`card-status${card.status === "Brak danych" ? " is-missing" : ""}`}>{card.status}</span>
         </div>
         <p className="travel-value">{card.status === "Brak danych" ? "Brak danych — spróbuj odświeżyć" : card.wartosc}</p>
+        {card.id === "currency" && card.budget && (
+          <div className="travel-budget">
+            <span className="travel-budget-label">Twój budżet</span>
+            <strong>{new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(card.budget.amount)} {card.budget.currency} <span aria-hidden="true">→</span> {new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(card.budget.pln)} PLN</strong>
+            <small>1 {card.budget.currency} = {new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 4 }).format(card.budget.rate)} PLN{card.budget.rateDate ? ` · kurs NBP z ${card.budget.rateDate}` : ""}</small>
+          </div>
+        )}
         {card.status === "OK" && card.link && (
           <a className="travel-wiki-link" href={card.link} target="_blank" rel="noreferrer">
             Czytaj w Wikipedii
           </a>
         )}
         <div className="travel-meta">
-          <span>Źródło: {card.zrodlo}</span>
-          <span>Pobrano: {card.pobrano ?? "—"}</span>
+          <span className="travel-source">Źródło: {card.zrodlo}</span>
+          <span className="travel-updated">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
+              <circle cx="10" cy="10" r="7.25" />
+              <path d="M10 5.7v4.6l3 1.8" />
+            </svg>
+            <span><strong>Pobrano</strong><span>{card.pobrano ?? "—"}</span><small>Czas polski · Europe/Warsaw</small></span>
+          </span>
         </div>
       </article>
     );
@@ -124,12 +140,14 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
         </header>
 
         {briefing && (
-          <section className="travel-summary" aria-labelledby="morning-briefing-title">
-            <span className="dashboard-kicker">PORANNY BRIEFING</span>
-            <span className={`card-status${briefing.status === "ok" ? "" : " is-missing"}`}>{briefing.status}</span>
+          <details className="travel-summary morning-briefing">
+            <summary>
+              <span><span className="dashboard-kicker">PORANNY BRIEFING</span><span className={`card-status${briefing.status === "ok" ? "" : " is-missing"}`}>{briefing.status}</span></span>
+              <span className="briefing-toggle">Briefing</span>
+            </summary>
             <h2 id="morning-briefing-title">{new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Warsaw", timeZoneName: "short" }).format(new Date(briefing.created_at))} (Europe/Warsaw)</h2>
-            <p style={{ whiteSpace: "pre-line" }}>{briefing.content}</p>
-          </section>
+            <p><LinkifiedText text={briefing.content} /></p>
+          </details>
         )}
 
         <form className={porownaj ? "trip-form is-comparing" : "trip-form"} onSubmit={sprawdz}>
@@ -169,6 +187,10 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
               disabled={ladowanie}
             />
           </label>
+          <label>
+            Budżet w walucie miasta (opcjonalnie)
+            <input type="number" min="0" step="0.01" value={budgetAmount} onChange={(event) => setBudgetAmount(event.target.value)} placeholder="np. 500" disabled={ladowanie} />
+          </label>
           <label className="trip-mode">
             <input
               type="checkbox"
@@ -197,7 +219,7 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
                       <article className="travel-card is-loading" key={card.id}>
                         <div className="travel-card-heading"><h3>{card.nazwa}</h3><span className="card-status">Ładuję…</span></div>
                         <p className="travel-value">Ładuję…</p>
-                        <div className="travel-meta"><span>Źródło: {card.zrodlo}</span><span>Pobrano: —</span></div>
+                        <div className="travel-meta"><span className="travel-source">Źródło: {card.zrodlo}</span><span className="travel-updated"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="7.25" /><path d="M10 5.7v4.6l3 1.8" /></svg><span><strong>Pobrano</strong><span>—</span><small>Czas polski · Europe/Warsaw</small></span></span></div>
                       </article>
                     ))}
                   </div>

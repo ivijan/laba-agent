@@ -10,6 +10,7 @@ export const maxDuration = 60;
 const requestSchema = z.object({
   miasto: z.string().trim().min(2).max(100),
   miasto2: z.string().trim().min(2).max(100).optional(),
+  budgetAmount: z.number().finite().min(0).max(1_000_000_000_000).optional(),
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
     const parsed = new Date(`${value}T00:00:00Z`);
     return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
@@ -30,7 +31,7 @@ type WeatherResult = BaseResult & {
   prawdopodobienstwoOpadowProc?: number;
   wiatrMaxKmh?: number;
 };
-type CurrencyResult = BaseResult & { kursPLN?: number; dataKursu?: string };
+type CurrencyResult = BaseResult & { kursPLN?: number; dataKursu?: string; kwotaWynikowa?: number };
 type HolidayResult = BaseResult & {
   dniWolne?: Array<{ data: string; nazwa: string; regiony?: string[] }>;
 };
@@ -46,6 +47,7 @@ type DashboardCard = {
   pobrano?: string;
   link?: string;
   powodBraku?: string;
+  budget?: { amount: number; currency: string; pln: number; rate: number; rateDate?: string };
 };
 
 const WALUTY_KRAJOW = {
@@ -100,10 +102,10 @@ export async function POST(request: Request) {
     return Response.json({ error }, { status: 400 });
   }
 
-  const { miasto, data, miasto2 } = parsed.data;
+  const { miasto, data, miasto2, budgetAmount } = parsed.data;
   const cities = await Promise.all([
-    getDashboardCity(miasto, data, Boolean(miasto2), user, usage.usageId),
-    ...(miasto2 ? [getDashboardCity(miasto2, data, true, user, usage.usageId)] : []),
+    getDashboardCity(miasto, data, Boolean(miasto2), user, usage.usageId, budgetAmount),
+    ...(miasto2 ? [getDashboardCity(miasto2, data, true, user, usage.usageId, budgetAmount)] : []),
   ]);
   if (!miasto2) return Response.json(cities[0]);
 
@@ -111,7 +113,7 @@ export async function POST(request: Request) {
   return Response.json({ porownanie: true, data, miasta: cities, podsumowanie });
 }
 
-async function getDashboardCity(miasto: string, data: string, skipSummary = false, user?: { id: string; email?: string | null }, usageId?: string | number) {
+async function getDashboardCity(miasto: string, data: string, skipSummary = false, user?: { id: string; email?: string | null }, usageId?: string | number, budgetAmount?: number) {
   const rok = Number(data.slice(0, 4));
   const pogoda = await runTravelTool<WeatherResult>("pogoda", { miasto, dzien: data })
     .catch((): WeatherResult => ({ error: "Źródło nie odpowiada (Open-Meteo). Nie udało się sprawdzić prognozy." }));
@@ -121,7 +123,7 @@ async function getDashboardCity(miasto: string, data: string, skipSummary = fals
 
   const [kurs, swieta, wikipedia, czasMiejsca, czasPolski] = await Promise.all([
     waluta
-      ? runTravelTool<CurrencyResult>("waluty", { waluta, kwota: 1, kierunek: "waluta_na_pln" })
+      ? runTravelTool<CurrencyResult>("waluty", { waluta, kwota: budgetAmount ?? 1, kierunek: "waluta_na_pln" })
           .catch((): CurrencyResult => ({ error: "Źródło nie odpowiada (NBP). Nie udało się sprawdzić kursu." }))
       : Promise.resolve<CurrencyResult>({ error: kraj ? `Nie mam przypisanej waluty dla kraju ${kraj}.` : "Nie udało się ustalić kraju docelowego." }),
     kraj
@@ -163,6 +165,9 @@ async function getDashboardCity(miasto: string, data: string, skipSummary = fals
 
   const powodKursu = kurs.error || (typeof kurs.kursPLN !== "number" ? "NBP nie zwrócił kursu." : undefined);
   const kursTekst = powodKursu ? undefined : `1 ${waluta} = ${formatujLiczbe(kurs.kursPLN!, 4)} PLN${kurs.dataKursu ? ` (kurs z ${kurs.dataKursu})` : ""}`;
+  const budget = budgetAmount !== undefined && waluta && typeof kurs.kwotaWynikowa === "number" && typeof kurs.kursPLN === "number"
+    ? { amount: budgetAmount, currency: waluta, pln: kurs.kwotaWynikowa, rate: kurs.kursPLN, rateDate: kurs.dataKursu }
+    : undefined;
   const swietaOdDaty = swieta.dniWolne?.filter((holiday) => holiday.data >= data) ?? [];
   const swietaZNazwami = swietaOdDaty.filter((holiday) => holiday.nazwa && holiday.nazwa !== "Święto");
   const najblizszeSwieta = swietaZNazwami.slice(0, 3);
@@ -187,7 +192,7 @@ async function getDashboardCity(miasto: string, data: string, skipSummary = fals
 
   const cards: DashboardCard[] = [
     { id: "weather", nazwa: "Pogoda", status: powodPogody ? "Brak danych" : "OK", ...(prognozaTekst ? { wartosc: prognozaTekst } : {}), zrodlo: "Open-Meteo", pobrano: pogoda.pobrano, powodBraku: powodPogody },
-    { id: "currency", nazwa: "Waluty", status: powodKursu ? "Brak danych" : "OK", ...(kursTekst ? { wartosc: kursTekst } : {}), zrodlo: "NBP", pobrano: kurs.pobrano, powodBraku: powodKursu },
+    { id: "currency", nazwa: "Waluty", status: powodKursu ? "Brak danych" : "OK", ...(kursTekst ? { wartosc: kursTekst } : {}), ...(budget ? { budget } : {}), zrodlo: "NBP", pobrano: kurs.pobrano, powodBraku: powodKursu },
     { id: "holidays", nazwa: "Święta", status: powodSwieta ? "Brak danych" : "OK", ...(swietaTekst ? { wartosc: swietaTekst } : {}), zrodlo: "Nager.Date", pobrano: swieta.pobrano, powodBraku: powodSwieta },
     { id: "wikipedia", nazwa: "O mieście", status: powodWiki ? "Brak danych" : "OK", ...(streszczenie ? { wartosc: streszczenie } : {}), zrodlo: "Wikipedia polska", pobrano: wikipedia.pobrano, ...(!powodWiki && wikipedia.link ? { link: wikipedia.link } : {}), powodBraku: powodWiki },
     { id: "time", nazwa: "Czas na miejscu", status: powodCzasu ? "Brak danych" : "OK", ...(czasTekst ? { wartosc: czasTekst } : {}), zrodlo: "Zegar systemowy / IANA", pobrano: czasMiejsca.pobrano, powodBraku: powodCzasu },

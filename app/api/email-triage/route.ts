@@ -4,6 +4,7 @@ import { getAuthenticatedContext } from "@/lib/auth";
 import { chatModel, isModelConfigured } from "@/lib/model";
 import { searchKnowledgeForTriage } from "@/lib/tools";
 import { checkAndRecordUsage, recordModelUsage, usageLimitResponse } from "@/lib/usage-limit";
+import { splitEmailList } from "@/lib/split-email-list.mjs";
 
 export const maxDuration = 60;
 
@@ -21,10 +22,6 @@ const triageSchema = z.object({
 });
 
 const NEEDS_KNOWLEDGE = /\b(cena|ceny|koszt|koszty|ile\s+(?:kosztuje|wynosi)|termin|kiedy|jak\s+długo|zasad|regulamin|polityk|zwrot|reklamacj|płatnoś|gwarancj|dostaw|ofert)\w*/i;
-
-function splitEmails(value: string) {
-  return value.split(/^\s*---\s*$/m).map((part) => part.trim()).filter(Boolean);
-}
 
 function validateDraft(draft: string) {
   const normalized = draft.trim().replace(/[\s.!?]+$/, "");
@@ -88,7 +85,7 @@ export async function POST(request: Request) {
   const emailsText = body && typeof body === "object" && "emails" in body && typeof body.emails === "string" ? body.emails.trim() : "";
   if (!emailsText) return Response.json({ error: "Wklej co najmniej jednego maila." }, { status: 400 });
   if (emailsText.length > 30000) return Response.json({ error: "Łączna długość maili może wynosić najwyżej 30 000 znaków." }, { status: 400 });
-  const emails = splitEmails(emailsText);
+  const emails = splitEmailList(emailsText);
   if (emails.length > 10) return Response.json({ error: "Możesz posortować maksymalnie 10 maili naraz." }, { status: 400 });
   if (emails.some((email) => email.length > 10000)) return Response.json({ error: "Pojedynczy mail może mieć najwyżej 10 000 znaków." }, { status: 400 });
   const results = [];

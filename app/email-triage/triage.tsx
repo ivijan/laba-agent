@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { sortTriageCards } from "./sort-cards.mjs";
 
 type TriageResult = {
   sender: string;
@@ -35,11 +36,7 @@ export default function EmailTriage() {
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error ?? "Nie udało się posortować maili.");
-      const priorityRank: Record<string, number> = { wysoki: 0, średni: 1, niski: 2 };
-      setCards((data.results as TriageCard[])
-        .map((card, originalIndex) => ({ card, originalIndex }))
-        .sort((a, b) => priorityRank[a.card.result?.priority ?? ""] - priorityRank[b.card.result?.priority ?? ""] || a.originalIndex - b.originalIndex)
-        .map(({ card }) => card));
+      setCards(sortTriageCards(data.results as TriageCard[]));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Nie udało się połączyć z agentem.");
     } finally {

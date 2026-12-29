@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { pobierzHistorieBriefingow } from "@/lib/briefing";
+import { LinkifiedText } from "@/app/components/LinkifiedText";
 
 async function BriefingsContent() {
   await connection();
@@ -27,7 +28,7 @@ async function BriefingsContent() {
                 <span className="card-status">{briefing.trigger_type}</span>
                 <span className={`card-status${briefing.status === "ok" ? "" : " is-missing"}`}>{briefing.status}</span>
               </summary>
-              <div className="briefing-entry-content"><p>{briefing.content}</p></div>
+              <div className="briefing-entry-content"><p><LinkifiedText text={briefing.content} /></p></div>
             </details>
           ))}
         </div>

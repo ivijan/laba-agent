@@ -11,7 +11,8 @@ import { recordSecurityEvent } from "@/lib/security-events";
 export const MAX_STEPS = 6;
 export const MAX_TOOL_CALLS = 16;
 export const MAX_TASK_DURATION_MS = 60_000;
-export const MAX_TOOL_DURATION_MS = 10_000;
+export const MAX_TOOL_DURATION_MS = 50_000;
+export const IMAGE_GENERATION_TIMEOUT_MS = 45_000;
 export const MAX_IMAGE_PROMPT = 500;
 export const KNOWLEDGE_MIN_SIMILARITY = 0.4;
 
@@ -37,6 +38,7 @@ export type ImageResult = {
   inputTokens?: number;
   outputTokens?: number;
   error?: string;
+  fallbackDescription?: string;
   pobrano?: string;
 };
 
@@ -89,7 +91,7 @@ export async function createImage(prompt: string): Promise<ImageResult> {
     const result = await generateImage({
       model: imageModel(),
       prompt,
-      abortSignal: AbortSignal.timeout(9_000),
+      abortSignal: AbortSignal.timeout(IMAGE_GENERATION_TIMEOUT_MS),
       maxRetries: 0,
     });
     return {
@@ -99,9 +101,14 @@ export async function createImage(prompt: string): Promise<ImageResult> {
       outputTokens: result.usage.outputTokens,
       pobrano: pobrano(),
     };
-  } catch {
+  } catch (error) {
+    console.error("Generowanie obrazu nie powiodło się.", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message.slice(0, 300) : "Nieznany błąd generatora.",
+    });
     return {
       error: "Źródło nie odpowiada albo nie udało się wygenerować obrazu. Spróbuj ponownie później.",
+      fallbackDescription: prompt,
       pobrano: pobrano(),
     };
   }
@@ -505,16 +512,19 @@ function createImageTool(checkUsage?: () => Promise<{ user: { id: string; email?
   execute: async ({ opis }) => {
     if (checkUsage) {
       const reservation = await checkUsage();
-      if (!reservation.limit.allowed) return { error: reservation.limit.message };
+      if (!reservation.limit.allowed) return { error: reservation.limit.message, fallbackDescription: opis };
       const result = await createImage(opis);
       await recordModelUsage(reservation.user, reservation.limit.usageId, result.model, result.inputTokens, result.outputTokens);
       return result;
     }
-    return createImage(opis);
+    const result = await createImage(opis);
+    return result.error ? { ...result, fallbackDescription: opis } : result;
   },
   toModelOutput: ({ output }) => ({
     type: "text",
-    value: output.error ? `Błąd: ${output.error}` : "obraz wygenerowany",
+    value: output.error
+      ? `Obrazu nie udało się wygenerować: ${output.error} Nie ponawiaj próby. Przekaż projektantowi poniższy opis jako brief, wyraźnie zaznaczając, że obraz nie powstał: <brief_dla_projektanta>${output.fallbackDescription ?? "Brak opisu"}</brief_dla_projektanta>. Jeśli wcześniej wyszukiwano informacje, dołącz linki do wykorzystanych źródeł; nie wymyślaj źródeł ani szczegółów.`
+      : "obraz wygenerowany",
   }),
   });
 }

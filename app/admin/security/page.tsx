@@ -1,12 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
-import { isAdministrator } from "@/lib/admin";
 import { createSecurityClient } from "@/lib/supabase/admin";
-import { recordSecurityEvent } from "@/lib/security-events";
 import { getDailyTokenLimit } from "@/lib/usage-limit";
 import { warsawDayBounds } from "@/lib/warsaw-day.mjs";
+import { getAdminPageAccess } from "@/lib/admin-page";
+import { AdminDenied, AdminNav } from "@/app/admin/admin-nav";
 
 type EventRow = { id: number; created_at: string; user_id: string | null; user_email: string | null; kind: string; reason: string };
 type UsageRow = { user_id: string; user_email: string | null; input_tokens: number | null; output_tokens: number | null };
@@ -42,12 +41,8 @@ async function loadTodayAlerts(client: ReturnType<typeof createSecurityClient>, 
 
 async function SecurityContent() {
   await connection();
-  const user = await getAuthenticatedUser();
-  if (!user || !isAdministrator(user.email)) {
-    await recordSecurityEvent(user ? { id: user.id, email: user.email } : null, "brak dostępu", "Nieuprawniona próba otwarcia panelu bezpieczeństwa.");
-    return <main className="app security-shell"><section className="security-denied"><span aria-hidden="true">!</span><p className="security-eyebrow">PANEL ADMINISTRATORA</p><h1>Brak dostępu</h1><p>To miejsce jest dostępne wyłącznie dla administratorów.</p><Link className="security-back-link" href="/">Wróć do czatu</Link></section></main>;
-  }
-
+  const access = await getAdminPageAccess("/admin/security");
+  if (!access.allowed) return <AdminDenied />;
   const client = createSecurityClient();
   const day = warsawDayBounds();
   const dailyTokenLimit = getDailyTokenLimit();
@@ -94,6 +89,7 @@ async function SecurityContent() {
   return (
     <main className="app security-shell">
       <div className="security-page">
+        <AdminNav active="security" />
         <header className="security-hero">
           <div className="security-heading">
             <p className="security-eyebrow"><span className="security-live-dot" /> PANEL ADMINISTRATORA <span className="security-eyebrow-divider">/</span> {todayLabel}</p>

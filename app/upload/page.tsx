@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { isAdministrator } from "@/lib/admin";
 import { recordSecurityEvent } from "@/lib/security-events";
@@ -15,7 +16,7 @@ async function UploadContent() {
   }
   if (!isAdministrator(user.email)) {
     await recordSecurityEvent(user, "brak dostępu", "Nieuprawniona próba otwarcia panelu bazy wiedzy.");
-    return <main className="app" data-auth-user-id={user.id}><section className="card upload-page"><h1>Brak dostępu</h1></section></main>;
+    return <main className="app" data-auth-user-id={user.id}><section className="card upload-page"><h1>Brak dostępu</h1><p className="muted">Baza wiedzy jest dostępna tylko dla administratorów.</p><Link className="header-link" href="/">Wróć do czatu</Link></section></main>;
   }
   return <main className="app" data-auth-user-id={user.id}><UploadForm /></main>;
 }

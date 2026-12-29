@@ -16,11 +16,11 @@ async function BriefingsContent() {
     <main className="app" data-auth-user-id={user.id}>
       <section className="card history-page">
         <header className="chat-header">
-          <div className="brand"><span className="brand-mark" aria-hidden="true">SN</span><div className="brand-copy"><h1>Briefingi</h1><p className="chat-intro">Historia raportów i reakcji dla zespołu</p></div></div>
+          <div className="brand"><span className="brand-mark" aria-hidden="true">DG</span><div className="brand-copy"><h1>Briefingi</h1><p className="chat-intro">Historia porannych podsumowań</p></div></div>
           <div className="header-actions"><Link href="/" className="header-link">Czat</Link></div>
         </header>
         <div className="briefings-list">
-          {briefings.length === 0 && <p className="history-empty">Nie ma jeszcze zapisanych briefingów.</p>}
+          {briefings.length === 0 && <p className="history-empty">Nie ma jeszcze zapisanych briefingów. Gdy pojawi się pierwszy, znajdziesz go tutaj.</p>}
           {briefings.map((briefing) => (
             <details className="briefing-entry" key={briefing.id}>
               <summary className="briefing-entry-summary">

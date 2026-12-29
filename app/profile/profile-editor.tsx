@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ThemeToggle } from "../components/ThemeProvider";
 
 type Profile = { name: string; preferences: Record<string, string> };
 
@@ -67,13 +66,14 @@ export default function ProfileEditor({ botName }: { botName: string }) {
   return (
     <section className="card profile-page">
       <header className="chat-header">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">SN</span><div className="brand-copy"><h1>{botName}</h1><p className="chat-intro">Twój profil</p></div></div>
-        <div className="header-actions"><Link href="/" className="header-link">Czat</Link><Link href="/history" className="header-link">Historia</Link><ThemeToggle /></div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">DG</span><div className="brand-copy"><h1>{botName}</h1><p className="chat-intro">Twój profil</p></div></div>
+        <div className="header-actions"><Link href="/" className="header-link">Czat</Link><Link href="/history" className="header-link">Historia</Link></div>
       </header>
       <div className="profile-content">
         {loading ? <p className="muted">Wczytuję profil…</p> : <>
           <label className="profile-name">Imię<input maxLength={100} value={profile.name} onChange={(event) => setProfile((current) => ({ ...current, name: event.target.value }))} placeholder="Nie podano" /></label>
           <h2>Preferencje</h2>
+          {Object.keys(profile.preferences).length === 0 && <p className="profile-empty">Dodaj platformę lub preferencje, żeby agent mógł lepiej dopasować podpowiedzi.</p>}
           {Object.entries(profile.preferences).map(([key, value], index) => (
             <div className="profile-preference" key={`${index}-${key}`}>
               <label>Nazwa<input maxLength={100} value={key} onChange={(event) => editPreference(key, event.target.value, value)} /></label>

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { PRODUCT_EXAMPLE_QUESTION, PRODUCT_LOGIN_URL, PRODUCT_SIGNUP_URL } from "@/lib/product";
+import { ThemeToggle } from "./ThemeProvider";
 
 function TypedText({ text, startDelay = 0, speed = 18 }: { text: string; startDelay?: number; speed?: number }) {
   return (
@@ -95,6 +96,7 @@ export default function LandingPage() {
             <nav className="landing-nav" aria-label="Menu główne">
               <a href="#mozliwosci">Możliwości</a>
               <a href="#pytania">Pytania</a>
+              <ThemeToggle />
               <Link className="landing-login" href={PRODUCT_LOGIN_URL}>Zaloguj się</Link>
             </nav>
           </header>

@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ThemeToggle } from "@/app/components/ThemeProvider";
 import { LinkifiedText } from "@/app/components/LinkifiedText";
 
 type DashboardCard = {
@@ -134,7 +133,6 @@ export default function Dashboard({ briefing }: { briefing: Briefing }) {
             <p>Sprawdź prognozę, kursy, święta i czas na miejscu.</p>
           </div>
           <nav className="dashboard-nav" aria-label="Nawigacja">
-            <ThemeToggle />
             <Link href="/" className="ghost dashboard-nav-link">Wróć do czatu</Link>
           </nav>
         </header>

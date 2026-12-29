@@ -175,7 +175,7 @@ export default function Missions() {
   }
 
   return <section className="card triage-page missions-page">
-    <header className="login-header"><div><p className="muted">Studio Nova · asystent obsługi</p><h1>Misje</h1></div><nav className="header-actions" aria-label="Nawigacja"><Link href="/" className="header-link">Czat</Link><Link href="/misje" className="header-link" aria-current="page">Misje</Link></nav></header>
+    <header className="login-header"><div><p className="muted">Doradca sklepu z grami</p><h1>Misje</h1></div><nav className="header-actions" aria-label="Nawigacja"><Link href="/" className="header-link">Czat</Link><Link href="/misje" className="header-link" aria-current="page">Misje</Link></nav></header>
     <p className="muted">Wybierz zadanie, podaj dane i odbierz wynik do przeczytania.</p>
     <div className="mission-list" aria-label="Lista misji">
       {MISSIONS.map((item) => <article key={item.id} className="mission-entry">

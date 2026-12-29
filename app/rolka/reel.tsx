@@ -110,7 +110,8 @@ export default function Reel({ siteUrl }: { siteUrl: string }) {
   }, [replay]);
 
   return (
-    <main className="reel-page">
+    <main className="reel-page" aria-labelledby="reel-page-title">
+      <h1 className="visually-hidden" id="reel-page-title">15-sekundowa prezentacja Doradcy sklepu z grami</h1>
       <ReelScreen key={runId} siteUrl={publicSiteUrl} onReplay={replay} />
     </main>
   );

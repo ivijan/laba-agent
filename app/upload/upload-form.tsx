@@ -77,7 +77,7 @@ export default function UploadForm() {
 
     if (!response.body) {
       setPhase("");
-      setError("Etap: import. Serwer nie zwrócił postępu. Odśwież stronę i spróbuj ponownie.");
+      setError("Nie udało się potwierdzić importu. Odśwież listę dokumentów przed ponowieniem.");
       return;
     }
 
@@ -93,7 +93,7 @@ export default function UploadForm() {
       } else if (event.type === "error") {
         failed = true;
         setPhase("");
-        setError(`Etap: ${event.stage} ${event.message} ${event.suggestion}`);
+        setError("Nie udało się dodać dokumentu. Sprawdź jego treść i połączenie, a potem odśwież listę przed ponowieniem.");
       } else {
         completed = true;
         setPhase("");
@@ -119,11 +119,11 @@ export default function UploadForm() {
       if (buffer.trim()) await handleEvent(JSON.parse(buffer) as ImportEvent);
       if (!completed && !failed) {
         setPhase("");
-        setError("Etap: import. Serwer zakończył pracę bez potwierdzenia zapisu. Sprawdź listę dokumentów i spróbuj ponownie.");
+        setError("Nie mam potwierdzenia zapisu. Sprawdź listę dokumentów przed ponowieniem importu.");
       }
     } catch {
       setPhase("");
-      setError("Etap: odbieranie wyniku. Nie udało się potwierdzić zapisu. Odśwież listę dokumentów przed ponowieniem importu.");
+      setError("Nie udało się potwierdzić zapisu. Odśwież listę dokumentów przed ponowieniem importu.");
     }
   }
 
@@ -146,7 +146,7 @@ export default function UploadForm() {
       await sendImport(false);
     } catch {
       setPhase("");
-      setError("Etap: wysyłanie dokumentu. Sprawdź połączenie z internetem i spróbuj ponownie.");
+      setError("Nie udało się wysłać dokumentu. Sprawdź połączenie z internetem i spróbuj ponownie.");
     } finally {
       setSaving(false);
     }
@@ -168,7 +168,7 @@ export default function UploadForm() {
       setNotice(`Usunięto dokument „${document.title}”.`);
       await loadDocuments();
     } catch (removeError) {
-      setError(`Etap: usuwanie dokumentu. ${removeError instanceof Error ? removeError.message : "Nie udało się usunąć dokumentu."} Sprawdź połączenie z bazą i spróbuj ponownie.`);
+      setError(`${removeError instanceof Error ? removeError.message : "Nie udało się usunąć dokumentu."} Sprawdź połączenie i spróbuj ponownie.`);
     } finally {
       setRemovingId(null);
     }

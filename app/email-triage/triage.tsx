@@ -55,7 +55,7 @@ export default function EmailTriage() {
   }
 
   return <section className="card triage-page">
-    <header className="login-header"><div><p className="muted">Studio Nova · asystent obsługi</p><h1>Triage maili</h1></div><nav className="header-actions" aria-label="Nawigacja"><Link href="/" className="header-link">Czat</Link><Link href="/email-triage" className="header-link" aria-current="page">Triage</Link></nav></header>
+    <header className="login-header"><div><p className="muted">Doradca sklepu z grami</p><h1>Pomoc z wiadomościami</h1></div><nav className="header-actions" aria-label="Nawigacja"><Link href="/" className="header-link">Czat</Link><Link href="/email-triage" className="header-link" aria-current="page">Wiadomości</Link></nav></header>
     <p className="muted">Wklej maksymalnie 10 maili. Oddziel je osobną linią zawierającą tylko trzy myślniki: <code>---</code></p>
     <form onSubmit={sortEmails} className="triage-form">
       <label htmlFor="triage-emails">Maile do posortowania</label>
@@ -64,6 +64,7 @@ export default function EmailTriage() {
     </form>
     {busy && <p className="muted" role="status">Agent sortuje…</p>}
     {error && <p className="error" role="alert">{error}</p>}
+    {!busy && !error && cards.length === 0 && <p className="triage-empty">Po wklejeniu wiadomości kliknij „Posortuj”, żeby zobaczyć podsumowanie i szkice odpowiedzi.</p>}
     {cards.length > 0 && <>
     <p className="triage-summary" aria-label="Podsumowanie priorytetów">Priorytety: <strong>Wysoki {cards.filter((card) => card.result?.priority === "wysoki").length}</strong> · <strong>Średni {cards.filter((card) => card.result?.priority === "średni").length}</strong> · <strong>Niski {cards.filter((card) => card.result?.priority === "niski").length}</strong></p>
     <section className="triage-results" aria-label="Wyniki sortowania">{cards.map((card, index) => <article className="triage-result" key={index}>

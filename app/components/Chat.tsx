@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import type { AgentMetadata, ImageResult } from "@/lib/tools";
-import { ThemeToggle } from "./ThemeProvider";
 import { createClient } from "@/lib/supabase/client";
 
 type Analysis = {
@@ -525,7 +524,7 @@ export default function Chat({
     <div className="card chat">
       <header className="chat-header">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">SN</span>
+          <span className="brand-mark" aria-hidden="true">DG</span>
           <div className="brand-copy">
             <h1>{botName}</h1>
             <p className="chat-intro">{intro}</p>
@@ -536,7 +535,6 @@ export default function Chat({
             <button type="button" className="ghost" onClick={newConversation} disabled={busy}>
               Nowa rozmowa
             </button>
-            <ThemeToggle />
             <button type="button" className="ghost" onClick={logout}>
               Wyloguj
             </button>

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ThemeToggle } from "../components/ThemeProvider";
 
 type Conversation = { id: string | number; title: string | null; created_at: string; messageCount: number };
 
@@ -61,11 +60,10 @@ export default function HistoryList({ botName, emptyMessage }: { botName: string
   return (
     <section className="card history-page">
       <header className="chat-header">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">SN</span><div className="brand-copy"><h1>{botName}</h1><p className="chat-intro">Historia rozmów</p></div></div>
+        <div className="brand"><span className="brand-mark" aria-hidden="true">DG</span><div className="brand-copy"><h1>{botName}</h1><p className="chat-intro">Historia rozmów</p></div></div>
         <div className="header-actions">
           <button type="button" onClick={newConversation} disabled={creating}>{creating ? "Tworzę…" : "Nowa rozmowa"}</button>
           <Link href="/" className="header-link">Czat</Link>
-          <ThemeToggle />
         </div>
       </header>
       <div className="history-list">

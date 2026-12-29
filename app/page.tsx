@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { isAdministrator } from "@/lib/admin";
 import { BOT_INTRO, BOT_NAME, IMAGE_SUGGESTIONS } from "@/lib/persona";
+import { PRODUCT_EXAMPLE_QUESTION } from "@/lib/product";
+import LandingPage from "./components/LandingPage";
 import Chat from "./components/Chat";
 
-async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: string | string[]; example?: string | string[] }> }) {
   await connection();
   const user = await getAuthenticatedUser();
-  if (!user) redirect("/login");
+  if (!user) return <LandingPage />;
   const params = await searchParams;
   const displayName = typeof user.user_metadata.full_name === "string" && user.user_metadata.full_name.trim()
     ? user.user_metadata.full_name.trim()
@@ -32,6 +33,7 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: stri
         intro={BOT_INTRO}
         imageSuggestions={IMAGE_SUGGESTIONS}
         requestedConversationId={typeof params.id === "string" ? params.id : undefined}
+        initialExample={params.example === "1" ? PRODUCT_EXAMPLE_QUESTION : undefined}
         isAdministrator={isAdministrator(user.email)}
         userEmail={user.email ?? ""}
         userName={displayName}
@@ -40,6 +42,6 @@ async function HomeContent({ searchParams }: { searchParams: Promise<{ id?: stri
     </main>
   );
 }
-export default function Home({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
+export default function Home({ searchParams }: { searchParams: Promise<{ id?: string | string[]; example?: string | string[] }> }) {
   return <Suspense fallback={<main className="app"><p className="muted">Ładowanie…</p></main>}><HomeContent searchParams={searchParams} /></Suspense>;
 }

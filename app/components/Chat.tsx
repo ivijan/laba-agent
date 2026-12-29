@@ -259,6 +259,7 @@ export default function Chat({
   intro,
   imageSuggestions,
   requestedConversationId,
+  initialExample,
   isAdministrator,
   userEmail,
   userName,
@@ -268,6 +269,7 @@ export default function Chat({
   intro: string;
   imageSuggestions: string[];
   requestedConversationId?: string;
+  initialExample?: string;
   isAdministrator: boolean;
   userEmail: string;
   userName: string;
@@ -322,6 +324,7 @@ export default function Chat({
   const [analyzing, setAnalyzing] = useState(false);
   const [profileHasBeenSetUp, setProfileHasBeenSetUp] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const messageInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -582,6 +585,14 @@ export default function Chat({
         {error && <p className="error">{error.message || "Nie udało się wysłać wiadomości."}</p>}
       </div>
 
+      {initialExample && !requestedConversationId && (
+        <button type="button" className="chat-example-prompt" onClick={() => { setInput(initialExample); messageInput.current?.focus(); }} disabled={busy}>
+          <span>PRZYKŁAD DO KLIKNIĘCIA</span>
+          <strong>{initialExample}</strong>
+          <span className="chat-example-arrow" aria-hidden="true">↗</span>
+        </button>
+      )}
+
       {photo && (
         <div className="attachment">
           <img className="thumb" src={photo.url} alt="Wybrane zdjęcie" />
@@ -595,6 +606,7 @@ export default function Chat({
 
       <form onSubmit={send} className="composer">
         <input
+          ref={messageInput}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder="Napisz wiadomość albo opis obrazu…"

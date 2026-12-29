@@ -21,8 +21,8 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: "Mój chatbot AI",
-  description: "Projekt z kursu Agenci AI",
+  title: "Doradca sklepu z grami — wybierz grę dla siebie",
+  description: "Znajdź grę lub akcesorium do swojej platformy i sprawdź informacje o ofercie sklepu.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

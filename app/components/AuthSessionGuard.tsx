@@ -14,6 +14,11 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
     const supabase = createClient();
     const recheckSession = async () => {
       if (window.location.pathname === "/login") return;
+      const pageUserId = document.querySelector<HTMLElement>("[data-auth-user-id]")?.dataset.authUserId;
+      if (window.location.pathname === "/" && !pageUserId) {
+        document.documentElement.style.visibility = "";
+        return;
+      }
       document.documentElement.style.visibility = "hidden";
       try {
         const { data: { user }, error } = await supabase.auth.getUser();
@@ -21,7 +26,6 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
           window.location.replace(loginUrl());
           return;
         }
-        const pageUserId = document.querySelector<HTMLElement>("[data-auth-user-id]")?.dataset.authUserId;
         if (pageUserId && pageUserId !== user.id) {
           window.location.replace(loginUrl());
           return;
@@ -37,7 +41,8 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
     };
     const handlePopState = () => void recheckSession();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT" && window.location.pathname !== "/login") {
+      const publicHome = window.location.pathname === "/" && !document.querySelector("[data-auth-user-id]");
+      if (event === "SIGNED_OUT" && window.location.pathname !== "/login" && !publicHome) {
         document.documentElement.style.visibility = "hidden";
         window.location.replace("/login");
       }

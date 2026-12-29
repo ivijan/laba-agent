@@ -36,7 +36,9 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "google") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "signup") setMode("signup");
+    if (params.get("error") === "google") {
       setError("Logowanie przez Google zostało anulowane albo się nie powiodło. Spróbuj ponownie.");
     }
   }, []);
@@ -60,9 +62,14 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const supabase = createClient();
+      const next = safeReturnPath(new URLSearchParams(window.location.search).get("next"));
       const result = mode === "signin"
         ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        : await supabase.auth.signUp({ email: email.trim(), password });
+        : await supabase.auth.signUp({
+            email: email.trim(),
+            password,
+            options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+          });
       if (result.error) {
         setError(errorMessage(result.error.message));
         return;
@@ -75,7 +82,6 @@ export default function LoginPage() {
         setNotice("Konto utworzone. Potwierdź adres e-mail, korzystając z wiadomości od Supabase, a potem zaloguj się.");
         return;
       }
-      const next = new URLSearchParams(window.location.search).get("next");
       router.replace(safeReturnPath(next));
       router.refresh();
     } catch {
@@ -89,8 +95,8 @@ export default function LoginPage() {
     <main className="app">
       <section className="card auth-card">
         <div className="brand auth-brand">
-          <span className="brand-mark" aria-hidden="true">SN</span>
-          <div className="brand-copy"><h1>Mój chatbot AI</h1><p className="chat-intro">Zaloguj się, aby rozpocząć rozmowę.</p></div>
+          <span className="brand-mark" aria-hidden="true">DG</span>
+          <div className="brand-copy"><h1>Doradca sklepu z grami</h1><p className="chat-intro">Zaloguj się, aby dobrać grę lub akcesorium.</p></div>
         </div>
         <div className="auth-tabs" role="tablist" aria-label="Logowanie i rejestracja">
           <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "auth-tab active" : "auth-tab"} onClick={() => { setMode("signin"); setError(""); setNotice(""); }}>Zaloguj się</button>

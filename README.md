@@ -1,56 +1,39 @@
-# Starter — agent po lekcji 3
+﻿# Doradca sklepu z grami
 
-Gotowa, działająca aplikacja w stanie „po lekcji 3”. Użyj jej, jeśli Twój projekt z poprzednich zajęć nie działa albo chcesz zacząć lekcję 4 z czystego miejsca.
+Aplikacja pomaga dobrać grę lub akcesorium do platformy, wyjaśnia różnice między edycjami i odpowiada na pytania o ofertę na podstawie dostępnej bazy wiedzy.
 
-## Co już działa
+## Uruchomienie lokalne
 
-- czat z odpowiedzią pisaną na żywo (streaming),
-- logowanie i rejestracja uzytkownik�w przez Supabase Auth;
-- charakter chatbota i przykłady odpowiedzi (plik `lib/persona.ts`),
-- **wyszukiwanie w internecie** — pod odpowiedzią lista „Źródła” z linkami i dopiskiem „pobrano: data i godzina”,
-- **własne narzędzie `aktualnyCzas`** — data, dzień tygodnia i godzina w Polsce,
-- **etykiety użytych narzędzi** nad odpowiedzią, np. „🔎 wyszukiwanie”, „🕒 aktualnyCzas”, „🎨 generujObraz”,
-- **zdjęcia (Vision)** — przycisk „Dodaj zdjęcie” (jpg, png, webp, do 4 MB), miniatura w rozmowie,
-- **generowanie obrazów** — przycisk „Wygeneruj obraz”, podpowiedzi opisów, przycisk „Pobierz”, nazwa modelu pod obrazem,
-- **jeden endpoint `/api/agent`** — tryb `chat` (rozmowa z narzędziami, limit 5 kroków) i tryb `analyze` (przycisk „Analiza JSON”).
+1. Zainstaluj Node.js zgodny z Next.js 16.
+2. Uruchom `npm ci`.
+3. Skopiuj `.env.example` do `.env.local` i uzupełnij wartości lokalnie. Nie dodawaj `.env.local` do repozytorium. Klucz `SUPABASE_SECRET_KEY` jest wyłącznie po stronie serwera.
+4. Przygotuj schemat Supabase. `baza.sql` opisuje tabele pomocnicze, ale nie pełny schemat rozmów, profili, misji i dokumentów wiedzy — przed odtworzeniem sprawdź migracje używane przez aktualną bazę.
+5. Uruchom `npm run dev` i otwórz `http://localhost:3000`.
 
-## Uruchomienie (5 minut)
+## Kontrola przed przekazaniem
 
-1. Skopiuj ten folder w swoje miejsce na projekty (np. `Dokumenty/projekty/moj-agent`) i otwórz w nim terminal.
-2. Zainstaluj biblioteki:
-
-   ```bash
-   npm install
-   ```
-
-   W Windows PowerShell wpisuj `npm.cmd` zamiast `npm`.
-
-3. Skopiuj plik `.env.example` jako `.env.local` i uzupełnij cztery wartości. Jeśli masz `.env.local` z poprzedniego projektu — po prostu skopiuj go tutaj, nazwy są te same. Sprawdź tylko, czy model to `google/gemini-3.8-flash` (wyszukiwanie i zdjęcia działają z modelami Gemini).
-4. Uruchom:
-
-   ```bash
-   npm run dev
-   ```
-
-5. Otwórz http://localhost:3000, wpisz swoje hasło i zapytaj: „Ile dni zostało do końca roku?”. Nad odpowiedzią powinna pojawić się etykieta „🕒 aktualnyCzas”.
-
-## Zrób z niego swój projekt
-
-Otwórz `lib/persona.ts` i zmień nazwę, powitanie, opis, przykłady oraz podpowiedzi obrazów na własny temat. Albo poproś asystenta:
-
-```text
-Zmień chatbota w pliku lib/persona.ts na: [opisz swój pomysł, np. asystent małej kwiaciarni w Krakowie].
-Dopasuj nazwę, powitanie, zasady, dwa przykłady odpowiedzi i trzy podpowiedzi obrazów. Reszty aplikacji nie zmieniaj.
+```bash
+npm run build
+npm run usage-limit:test
+npm run daily-limit:test
+npm run email-triage-sort:test
+npm run email-triage-split:test
 ```
 
-## Gdzie co jest
+W Windows PowerShell można użyć `npm.cmd`.
 
-| Plik | Co robi |
-|---|---|
-| `lib/persona.ts` | charakter chatbota, zasady używania narzędzi, podpowiedzi obrazów, kształt analizy JSON |
-| `lib/tools.ts` | narzędzia agenta: wyszukiwanie, `aktualnyCzas`, `generujObraz` |
-| `lib/model.ts` | połączenie z modelem przez OpenRouter (rozmowa, obrazy, wyszukiwanie) |
-| `lib/auth.ts`, `lib/supabase/` i `proxy.ts` | logowanie Supabase Auth i ochrona sesji |
-| `app/api/agent/route.ts` | agent: tryb `chat` (streaming i narzędzia) oraz tryb `analyze` (analiza JSON) |
-| `app/api/image/route.ts` | generowanie obrazu z przycisku „Wygeneruj obraz” |
-| `app/components/Chat.tsx` | wygląd czatu: etykiety narzędzi, źródła, zdjęcia, obrazy |
+## Dokumentacja przekazania
+
+- [`PRZEKAZANIE_PROJEKTU.md`](./PRZEKAZANIE_PROJEKTU.md) — architektura, funkcje, granice bezpieczeństwa, testy i lista przed prezentacją.
+- Publiczna prezentacja produktu: `/prezentacja`.
+
+## Najważniejsze pliki
+
+- `lib/product.ts` — nazwa produktu, hasło, przykład i ścieżki do logowania.
+- `lib/persona.ts` — zasady odpowiedzi agenta.
+- `lib/tools.ts` — narzędzia, pamięć profilu, notatki i wyszukiwanie RAG.
+- `lib/model.ts` — połączenie z OpenRouter i identyfikatory modeli.
+- `app/api/agent/route.ts` — uwierzytelniony proces rozmowy, kontrola limitów i zapis odpowiedzi.
+- `lib/auth.ts`, `proxy.ts`, `lib/supabase/` — sesja i połączenia z Supabase.
+- `lib/usage-limit.ts` — liczenie limitów i rejestrowanie użycia.
+- `baza.sql` — część schematu Supabase; nie jest kompletną migracją całej aplikacji.

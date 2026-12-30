@@ -15,7 +15,10 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
     const recheckSession = async () => {
       if (window.location.pathname === "/login") return;
       const pageUserId = document.querySelector<HTMLElement>("[data-auth-user-id]")?.dataset.authUserId;
-      if ((window.location.pathname === "/" && !pageUserId) || window.location.pathname === "/rolka") {
+      const publicPage = (window.location.pathname === "/" && !pageUserId)
+        || window.location.pathname === "/rolka"
+        || window.location.pathname === "/prezentacja";
+      if (publicPage) {
         document.documentElement.style.visibility = "";
         return;
       }
@@ -41,7 +44,9 @@ export function AuthSessionGuard({ children }: { children: ReactNode }) {
     };
     const handlePopState = () => void recheckSession();
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      const publicPage = (window.location.pathname === "/" && !document.querySelector("[data-auth-user-id]")) || window.location.pathname === "/rolka";
+      const publicPage = (window.location.pathname === "/" && !document.querySelector("[data-auth-user-id]"))
+        || window.location.pathname === "/rolka"
+        || window.location.pathname === "/prezentacja";
       if (event === "SIGNED_OUT" && window.location.pathname !== "/login" && !publicPage) {
         document.documentElement.style.visibility = "hidden";
         window.location.replace("/login");

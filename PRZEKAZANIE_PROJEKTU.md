@@ -26,9 +26,8 @@ Konfiguracja modelu jest w `lib/model.ts`, charakter agenta w `lib/persona.ts`, 
 
 - **Narzędzia:** wyszukiwanie w internecie, kalkulator, czas, pogoda, mapa, waluty, święta, Wikipedia, generowanie obrazu, wyszukiwanie w bazie wiedzy, notatki i zapis profilu.
 - **Pamięć profilu:** główny endpoint przekazuje modelowi profil użytkownika; narzędzie `zapiszProfil` może dopisać nieszkodliwe fakty o użytkowniku pochodzące z jego własnej wypowiedzi.
-- **Notatki:** implementacja `createNotesTool()` zapisuje i odczytuje rekordy tabeli `notes`, które mają `user_id` oraz politykę RLS właściciela.
+- **Notatki:** implementacja `createNotesTool()` zapisuje i odczytuje rekordy tabeli `notes`, które mają `user_id` oraz politykę RLS właściciela. Instrukcja agenta jest już zgodna z kodem: notatki są trwałe i przypisane do konta.
 - **RAG:** `searchKnowledgeForTriage()` tworzy embedding pytania, wywołuje `match_chunks`, pobiera maksymalnie trzy fragmenty, odrzuca podobieństwo poniżej `0.4` i pobiera tytuły dokumentów. Instrukcje wymagają użycia tego źródła przy pytaniach o ofertę.
-- **Uwaga do ujednolicenia:** tekst narzędzia `notatki` w `lib/persona.ts` mówi o pamięci tymczasowej, ale implementacja zapisuje notatki w Supabase. Przed przekazaniem należy poprawić tę sprzeczność i ponownie uruchomić testy.
 - **Misje w menu:** `lib/missions.ts` definiuje raport, porównanie trzech firm lub produktów oraz notatkę ze spotkania. Misja doboru gry jest realizowana przez główny czat; nie ma osobnego szablonu doboru gry na stronie `/misje`.
 
 ## 4. Logowanie, izolacja i limity
@@ -41,17 +40,30 @@ Konfiguracja modelu jest w `lib/model.ts`, charakter agenta w `lib/persona.ts`, 
 - `api_usage` zapisuje endpoint, model, tokeny wejściowe i wyjściowe. Panel szacuje koszt na podstawie stawek zapisanych w `lib/admin-pricing.ts`; nie jest to rachunek dostawcy.
 - `security_events` zapisuje typ zdarzenia i krótki powód; nie służy do przechowywania treści rozmów.
 
-### Co da się potwierdzić z plików SQL w repozytorium
+### Diagram i plik SQL
 
-`baza.sql` tworzy `briefings`, `notes`, `api_usage` i `security_events`. Włącza RLS dla tych tabel; polityka właściciela jest jawnie zdefiniowana dla `notes`, a tabele administracyjne mają uprawnienia `service_role`.
+`baza.sql` w repozytorium tworzy `briefings`, `notes`, `api_usage` i `security_events`. Włącza RLS dla tych tabel; polityka właściciela jest jawnie zdefiniowana dla `notes`, a tabele administracyjne mają uprawnienia `service_role`.
 
-W repozytorium nie znalazłem pełnego schematu ani migracji dla `conversations`, `messages`, `user_profiles`, `mission_runs`, `documents`, `document_chunks` i funkcji `match_chunks`. Przed przekazaniem projektu trzeba pobrać lub odtworzyć pełny schemat z używanego projektu Supabase i sprawdzić polityki RLS tych tabel. Nie należy zakładać, że `baza.sql` samodzielnie odtworzy całą aplikację.
+Na podstawie dostarczonego diagramu pozostałe tabele i kolumny to:
+
+| Tabela | Kolumny pokazane na diagramie |
+|---|---|
+| `conversations` | `id int8`, `created_at timestamptz`, `title text`, `user_id uuid` |
+| `messages` | `id int8`, `created_at timestamptz`, `conversation_id int8`, `role text`, `content text`, `user_id uuid` |
+| `user_profiles` | `id int8`, `created_at timestamptz`, `name text`, `preferences jsonb`, `user_id uuid` |
+| `documents` | `id int8`, `title text`, `created_at timestamptz`, `user_id uuid` |
+| `chunks` | `id int8`, `document_id int8`, `chunk_index int4`, `content text`, `embedding vector`, `user_id uuid` |
+| `mission_runs` | `id int8`, `created_at timestamptz`, `user_id uuid`, `mission text`, `input text`, `result text` |
+
+Diagram pokazuje relacje `messages.conversation_id → conversations.id`, `chunks.document_id → documents.id` oraz przypisania `user_id` do `auth.users.id` dla rozmów, wiadomości, profili, misji, notatek, użycia i zdarzeń bezpieczeństwa.
+
+Diagram nie pokazuje definicji domyślnych wartości, ograniczeń, indeksów, polityk RLS ani treści funkcji `match_chunks`. Jest to ważne, bo zapisy wiadomości, profilu i misji w kodzie pomijają `user_id` i mogą polegać na wartości domyślnej lub triggerze. Przed pełnym przekazaniem trzeba dołączyć eksport SQL struktury z Supabase i sprawdzić te ustawienia oraz RLS tabel użytkowników, rozmów, misji i RAG.
 
 ## 5. Odtworzenie projektu
 
 1. Zainstaluj Node.js zgodny z Next.js 16 i uruchom `npm ci`.
 2. Skopiuj `.env.example` do `.env.local` i uzupełnij wartości z paneli dostawców. `.env.local` jest ignorowany przez Git. Nie przekazuj jego wartości na czacie ani w repozytorium.
-3. W Supabase przygotuj **pełny** schemat aplikacji oraz sprawdź RLS; `baza.sql` jest tylko częścią schematu.
+3. W Supabase przygotuj **pełny** schemat aplikacji oraz sprawdź RLS; użyj `baza.sql` razem z eksportem SQL struktury uzupełniającym brakujące definicje.
 4. Uruchom `npm run dev`. Build produkcyjny: `npm run build`, a po nim `npm run start`.
 5. Wdrożenie używa konfiguracji Vercel z `vercel.json`; zaplanowany cron wskazuje `/api/cron/morning` o `05:00 UTC`.
 
@@ -93,13 +105,12 @@ Po zgłoszeniu słabego kontrastu zakładki logowania przy najechaniu ustawiono 
 
 1. **Demo na żywo:** otworzyć stronę produktu, zalogować się i zadać przykładowe pytanie o grę dla dwóch osób.
 2. **Najciekawsza funkcja:** pokazać, jak agent łączy historię i profil, narzędzia oraz wyszukiwanie fragmentów bazy wiedzy; wyjaśnić, że braki danych komunikuje wprost.
-3. **Własny scenariusz i wnioski:** porównać kilka gier do konkretnej platformy i preferencji; omówić limity, RLS, wyniki testów oraz sprzeczność informacji o trwałości notatek.
+3. **Własny scenariusz i wnioski:** porównać kilka gier do konkretnej platformy i preferencji; omówić limity, RLS, wyniki testów oraz to, czego diagram nie potwierdza o konfiguracji bazy.
 
 ## 9. Lista przed oddaniem
 
 - [ ] Dopisać pełny publiczny adres demo i sprawdzić go w oknie prywatnym.
 - [ ] Dołączyć komplet migracji/schema Supabase i ręcznie sprawdzić RLS dla tabel użytkowników, rozmów, misji i RAG.
-- [ ] Ujednolicić informację, czy notatki są trwałe.
 - [ ] Zebrać pięć rzeczywistych kart feedbacku.
 - [ ] Wykonać poprawkę po feedbacku, powtórzyć pasujące testy i potwierdzić wdrożenie.
 - [ ] Przećwiczyć pięciominutową prezentację.

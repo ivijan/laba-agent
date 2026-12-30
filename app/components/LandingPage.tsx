@@ -96,6 +96,7 @@ export default function LandingPage() {
             <nav className="landing-nav" aria-label="Menu główne">
               <a href="#mozliwosci">Możliwości</a>
               <a href="#pytania">Pytania</a>
+              <Link className="landing-presentation" href="/prezentacja">Prezentacja</Link>
               <ThemeToggle />
               <Link className="landing-login" href={PRODUCT_LOGIN_URL}>Zaloguj się</Link>
             </nav>

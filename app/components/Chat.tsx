@@ -324,6 +324,31 @@ export default function Chat({
   const [profileHasBeenSetUp, setProfileHasBeenSetUp] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const messageInput = useRef<HTMLInputElement>(null);
+  const navMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function closeOnOutsidePointer(event: PointerEvent) {
+      const menu = navMenu.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      const menu = navMenu.current;
+      if (event.key === "Escape" && menu?.open) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -538,7 +563,7 @@ export default function Chat({
             <button type="button" className="ghost" onClick={logout}>
               Wyloguj
             </button>
-            <details className="chat-nav-menu">
+            <details className="chat-nav-menu" ref={navMenu}>
               <summary aria-label="Otwórz menu nawigacji">Menu <span className="chat-nav-chevron" aria-hidden="true" /></summary>
               <nav className="chat-nav-dropdown" aria-label="Nawigacja">
                 <Link href="/history" className="header-link">Historia</Link>

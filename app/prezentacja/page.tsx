@@ -97,17 +97,6 @@ export default function PresentationPage() {
         </div>
       </section>
 
-      <section className="presentation-notes" aria-labelledby="presentation-notes-title">
-        <p className="presentation-kicker">UCZCIWY STAN PRZEKAZANIA</p>
-        <h2 id="presentation-notes-title">Rzeczy do domknięcia przed pełnym przekazaniem</h2>
-        <ul>
-          <li>W repozytorium <code>baza.sql</code> opisuje tabele <code>briefings</code>, <code>notes</code>, <code>api_usage</code> i <code>security_events</code>; pełnego schematu rozmów, profili, misji i dokumentów RAG nie ma w tym pliku.</li>
-          <li>Kod zapisuje notatki w tabeli <code>notes</code>, ale instrukcja agenta opisuje je jako tymczasowe. Przed przekazaniem trzeba ujednolicić tę informację.</li>
-          <li>Wbudowane strony „Misje” mają raport, porównanie i notatkę ze spotkania. Dobór gry jest misją głównego czatu, a nie osobnym szablonem na tej stronie.</li>
-          <li>Testy skryptowe nie zastępują próby z działającymi kontami Supabase, kluczem modelu i wdrożeniem online.</li>
-        </ul>
-      </section>
-
       <footer className="presentation-footer">
         <span>{PRODUCT_NAME}</span><Link href="/">Przejdź do aplikacji ↑</Link>
       </footer>

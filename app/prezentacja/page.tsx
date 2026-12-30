@@ -38,11 +38,12 @@ export default function PresentationPage() {
       <section className="presentation-section presentation-mission" aria-labelledby="presentation-mission-title">
         <div>
           <p className="presentation-kicker">MISJA PRODUKTU</p>
-          <h2 id="presentation-mission-title">Pomóc wybrać grę, która pasuje do gracza.</h2>
+          <h2 id="presentation-mission-title">Pomoc w wyborze i codziennych zadaniach</h2>
         </div>
         <div className="presentation-copy">
-          <p>Osoba podaje platformę i swoje potrzeby. Agent pomaga zawęzić wybór, tłumaczy różnice między edycjami i sprawdza wiedzę o ofercie.</p>
-          <p>Jeśli w źródłach brakuje informacji, agent ma to powiedzieć zamiast zgadywać ceny, dostępność lub zasady sklepu.</p>
+          <p>Aplikacja pomaga dobrać grę lub akcesorium do platformy i preferencji gracza oraz wyjaśnia różnice między grami i ich edycjami. Odpowiada na pytania o ofertę na podstawie bazy wiedzy; gdy brakuje informacji, powinna powiedzieć to wprost.</p>
+          <p>Czat może korzystać z narzędzi, takich jak wyszukiwarka internetowa, kalkulator, pogoda, mapa, kursy walut, kalendarz świąt, Wikipedia, zegar i tworzenie obrazów.</p>
+          <p>Po zalogowaniu możesz prowadzić i przeglądać rozmowy, zapisywać informacje w profilu i notatki oraz uruchamiać misje: raport, porównanie produktów lub firm i porządkowanie notatek ze spotkania. Są też poranne briefingi, porządkowanie wiadomości, przesyłanie dokumentów do bazy wiedzy oraz panel użytkownika i panel administratora. Konto ma limity użycia, a administrator może przeglądać statystyki, zdarzenia bezpieczeństwa i zarządzać kontami.</p>
         </div>
       </section>
 
